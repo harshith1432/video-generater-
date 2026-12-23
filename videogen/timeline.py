@@ -3,22 +3,30 @@
 from videogen.lesson import Lesson, Step
 
 FPS = 30
-LEAD = 0.45  # the picture arrives a moment before the voice
-TAIL = 0.45
+# Silence, in seconds. The voice must not leave the student waiting.
+LEAD = 0.35  # from the start of a step to its first word
+TAIL = 0.35  # from the last word of a step to its end
+LAST = 1.5  # after the last word of the lesson
+QUIET_BEFORE, QUIET_AFTER = 0.06, 0.12  # already in every sound file, see tools/voice_shared.py
+
+
+def line_gap(pause_after: float) -> float:
+    """The silence between two lines. A longer pause in the lesson plan gives a little more, up to 0.55 s."""
+    return min(0.3 + 0.3 * pause_after, 0.55)
 
 
 def build(lesson: Lesson, language: str, spoken: dict[str, dict], assets: str) -> list[dict]:
     clock, steps = 0.0, []
     for step in lesson.steps:
-        made = build_step(step, language, spoken)
+        made = build_step(step, language, spoken, step is lesson.steps[-1])
         made |= {"start": round(clock, 6), "language": language, "assets": assets, "not_to_scale": lesson.not_to_scale}
         clock += made["duration"]
         steps.append(made)
     return steps
 
 
-def build_step(step: Step, language: str, spoken: dict[str, dict]) -> dict:
-    clock = LEAD
+def build_step(step: Step, language: str, spoken: dict[str, dict], last: bool = False) -> dict:
+    clock = LEAD - QUIET_BEFORE
     cues: dict[str, float] = {}
     stresses, lines = [], []
     for line in step.lines:
@@ -41,10 +49,10 @@ def build_step(step: Step, language: str, spoken: dict[str, dict]) -> dict:
                 "start": round(clock, 3), "end": round(clock + sound["duration"], 3),
             }
         )  # fmt: skip
-        clock += sound["duration"] + line.pause_after
-    speech_end = clock
+        clock += sound["duration"] + line_gap(line.pause_after) - QUIET_BEFORE - QUIET_AFTER
+    speech_end = lines[-1]["end"] - QUIET_AFTER
     wait = float(step.params.get("wait", 0))
-    frames = round((clock + wait + TAIL) * FPS)  # whole frames, so joined steps never drift
+    frames = round((speech_end + wait + (LAST if last else TAIL)) * FPS)  # whole frames, so joined steps never drift
     return {
         "id": step.id, "template": step.template, "params": step.params, "duration": frames / FPS, "frames": frames,
         "cues": cues, "stresses": stresses, "lines": lines, "speech_end": round(speech_end, 3), "wait": wait,

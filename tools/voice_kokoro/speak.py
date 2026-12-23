@@ -14,7 +14,7 @@ from kokoro_onnx.tokenizer import Tokenizer
 from prepare_model import DURATION, FRAMES, PITCH, prepare
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from voice_shared import DELIVERY, add_pauses, run, smooth, stress_shift
+from voice_shared import DELIVERY, run, set_pauses, smooth, stress_shift
 
 RATE = 24000
 FRAME = 600  # audio samples per duration frame; pitch and energy have two values per frame
@@ -168,7 +168,7 @@ class Speaker:
         times = np.concatenate([[0], np.cumsum(used.reshape(-1))]).astype(int) * FRAME
 
         marks = [[int(times[first + s]), int(times[first + e])] for s, e in moved]
-        return add_pauses(audio, words, marks, RATE)
+        return set_pauses(audio, words, marks, RATE)
 
 
 if __name__ == "__main__":

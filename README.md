@@ -64,7 +64,7 @@ A lesson is one `lesson.json` file; copy `lessons/moon_phases`. Marks in a spoke
 | Mark | Meaning |
 |---|---|
 | `*word*` | stress this word: higher, longer and a little louder |
-| `\|` and `\|\|` | short and long pause |
+| `\|` and `\|\|` | short pause (0.25 s) and long pause (0.5 s) |
 | `{cue}` | change the picture when the next word starts |
 
 `delivery` sets the way a line is spoken: `explain`, `stress`, `question`, `wonder`, `calm` or `recap`. The pictures and their cues are listed in `videogen/catalog.py`.
