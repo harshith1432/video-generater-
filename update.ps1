@@ -56,12 +56,17 @@ try {
             Write-Host "Files that were different are kept in $backup"
         }
         Invoke-Git checkout -q -f -- .
-        Update-Packages
     }
     else {
-        $before = & git rev-parse HEAD
         Invoke-Git merge -q --ff-only origin/HEAD
-        if ((& git rev-parse HEAD) -ne $before) { Update-Packages }
+    }
+    # Remember which version the packages belong to, so an interrupted update is finished next time.
+    $stamp = 'data/packages_version.txt'
+    $now = & git rev-parse HEAD
+    if (-not (Test-Path $stamp) -or (Get-Content $stamp) -ne $now) {
+        Update-Packages
+        New-Item -ItemType Directory -Force 'data' | Out-Null
+        Set-Content $stamp $now
     }
     Write-Host "Up to date: version $(& git log -1 '--format=%cd %h' '--date=format:%Y-%m-%d %H:%M')" -ForegroundColor Green
 }
