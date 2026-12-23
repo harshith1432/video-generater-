@@ -105,7 +105,10 @@ try {
     $lists = 'uv.lock', 'tools/voice_kokoro/uv.lock', 'tools/voice_piper/uv.lock'
     $now = ($lists | ForEach-Object { (Get-FileHash $_).Hash }) -join ' '
     $stamp = 'data/packages_installed.txt'
-    if (-not (Test-Path $stamp) -or (Get-Content $stamp) -ne $now) {
+    if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
+        Write-Host 'The packages are not installed yet. Run setup.bat to finish the setup.' -ForegroundColor Yellow
+    }
+    elseif (-not (Test-Path $stamp) -or (Get-Content $stamp) -ne $now) {
         Update-Packages
         New-Item -ItemType Directory -Force 'data' | Out-Null
         Set-Content $stamp $now
