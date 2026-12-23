@@ -19,7 +19,7 @@ from piper_tts.phonemize_espeak import EspeakPhonemizer
 from prepare_model import LENGTHS, prepare
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from voice_shared import DELIVERY, add_pauses, run, smooth, stress_shift
+from voice_shared import DELIVERY, run, set_pauses, smooth, stress_shift
 
 FRAME = 256  # audio samples for each unit of length
 VOWELS = set("aeiouæɑɐɒɔəɛɜɪʊʌɨʉøœyɯɤɵɘ")
@@ -103,7 +103,7 @@ class Speaker:
             own = [k for k, place in enumerate(owner) if place == index]
             marks.append((int(edges[own[0]]), int(edges[own[-1] + 1])) if own else (marks[-1][1] if marks else 0,) * 2)
         audio = self.shape_pitch(audio.astype(np.float64), words, marks, style)
-        return add_pauses(audio, words, marks, self.rate)
+        return set_pauses(audio, words, marks, self.rate)
 
     def shape_pitch(self, audio: np.ndarray, words: list[dict], marks: list[tuple[int, int]], style: dict) -> np.ndarray:
         sound = parselmouth.Sound(audio, self.rate)

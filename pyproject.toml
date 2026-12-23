@@ -16,7 +16,7 @@ dependencies = [
 videogen = "videogen.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=9", "ruff>=0.17"]
+dev = ["pytest>=9", "ruff>=0.17", "soundfile>=0.13"]
 
 [build-system]
 requires = ["hatchling"]

@@ -38,47 +38,108 @@ def stress_shift(natural: float, style: dict) -> float:
     return min(max(wanted - natural, 0.0), 7.0)
 
 
-def add_pauses(audio: np.ndarray, words: list[dict], marks: list[tuple[int, int]], rate: int) -> tuple[np.ndarray, list[dict]]:
-    """Insert the marked pauses at the quietest point between two words. Marks are in samples."""
+SENTENCE_GAP = 0.35  # seconds of silence after a sentence that has no pause mark
+COMMA_GAP = 0.22  # the most silence after a comma
+QUIET_BEFORE, QUIET_AFTER = 0.06, 0.12  # silence kept at the ends of a line; videogen/timeline.py counts on these
+
+
+def quiet_frames(audio: np.ndarray, rate: int) -> tuple[np.ndarray, int]:
+    """Which hundredths of a second are silent, and how many samples each has."""
+    step = rate // 100
+    level = np.sqrt(np.mean(audio[: len(audio) // step * step].reshape(-1, step) ** 2, axis=1))
+    return level < np.percentile(level, 98) * 0.013, step
+
+
+def find_silence(quiet: np.ndarray, step: int, end: int, start: int, rate: int) -> tuple[int, int] | None:
+    """The longest silence around the join of two words, in samples."""
+    near = int(0.12 * rate)
+    best, first = None, None
+    for index in range(len(quiet) + 1):
+        if index < len(quiet) and quiet[index]:
+            first = index if first is None else first
+        elif first is not None:
+            begin, finish = first * step, index * step
+            touches = finish > end - near and begin < start + near
+            if touches and (best is None or finish - begin > best[1] - best[0]):
+                best = begin, finish
+            first = None
+    return best
+
+
+def wanted_gap(word: dict) -> tuple[float, bool] | None:
+    """The silence wanted after a word, and whether a shorter one must be made longer."""
+    if word.get("pause_after", 0.0) > 0:
+        return word["pause_after"], True
+    if word["text"][-1:] in ".?!\u0964":
+        return SENTENCE_GAP, False
+    if word["text"][-1:] in ",;:":
+        return COMMA_GAP, False
+    return None
+
+
+def set_pauses(audio: np.ndarray, words: list[dict], marks: list[tuple[int, int]], rate: int) -> tuple[np.ndarray, list[dict]]:
+    """Give every pause its wanted length, counting the silence the voice already made. Marks are in samples."""
     audio = audio.copy()
-    pieces, cursor, added, result = [], 0, 0, []
+    quiet, step = quiet_frames(audio, rate)
     fade = int(0.012 * rate)
-    for index, (word, (start, end)) in enumerate(zip(words, marks)):
-        result.append({"text": word["text"], "start": (start + added) / rate, "end": (end + added) / rate})
-        pause = word.get("pause_after", 0.0)
-        if pause <= 0 or index == len(words) - 1:
+    starts, ends = [float(start) for start, _ in marks], [float(end) for _, end in marks]
+    pieces, cursor, moved = [], 0, 0
+    for index, word in enumerate(words):
+        starts[index] += moved
+        wanted = wanted_gap(word) if index < len(words) - 1 else None
+        if wanted is None:
+            ends[index] += moved
             continue
-        low = max(cursor, end - int(0.02 * rate))
-        high = max(low + fade, min(marks[index + 1][0] + int(0.01 * rate), len(audio)))
-        window = int(0.01 * rate)
-        level = np.convolve(audio[low:high] ** 2, np.ones(window) / window, mode="same")
-        cut = low + int(np.argmin(level))
-        piece = audio[cursor:cut].copy()
+        gap, stretch = wanted
+        end, start = marks[index][1], marks[index + 1][0]
+        silence = find_silence(quiet, step, end, start, rate)
+        if silence is None:  # the words touch: cut at the quietest point between them
+            low = max(cursor, end - int(0.02 * rate))
+            high = max(low + fade, min(start + int(0.01 * rate), len(audio)))
+            window = int(0.01 * rate)
+            level = np.convolve(audio[low:high] ** 2, np.ones(window) / window, mode="same")
+            silence = (low + int(np.argmin(level)),) * 2
+        begin, finish = max(silence[0], cursor), max(silence[1], cursor)
+        change = int(gap * rate) - (finish - begin)
+        ends[index] = min(ends[index], begin) + moved
+        if change > 0 and not stretch:
+            continue
+        if change < 0:  # keep the edges of the silence, where the breath of the words is
+            left = begin + int(gap * rate) // 2
+            right, added = left - change, 0
+        else:
+            left = right = (begin + finish) // 2
+            added = change
+        piece = audio[cursor:left].copy()
         tail = min(fade, len(piece))
-        piece[-tail:] *= np.linspace(1, 0, tail)
-        silence = int(pause * rate)
-        pieces += [piece, np.zeros(silence)]
-        head = min(fade, len(audio) - cut)
-        audio[cut : cut + head] *= np.linspace(0, 1, head)
-        cursor, added = cut, added + silence
+        piece[len(piece) - tail :] *= np.linspace(1, 0, tail)
+        pieces += [piece, np.zeros(added)]
+        head = min(fade, len(audio) - right)
+        audio[right : right + head] *= np.linspace(0, 1, head)
+        cursor, moved = right, moved + change
+        starts[index + 1] = max(starts[index + 1], finish)
     pieces.append(audio[cursor:])
-    return np.concatenate(pieces), result
+    timed = [{"text": word["text"], "start": a / rate, "end": max(a, b) / rate} for word, a, b in zip(words, starts, ends)]
+    return np.concatenate(pieces), timed
 
 
 def save(line: dict, audio: np.ndarray, words: list[dict], rate: int) -> None:
-    """Trim the long silence at both ends, then write the sound and the word times."""
-    keep = int(0.06 * rate)
-    begin = max(0, int(words[0]["start"] * rate) - keep)
-    finish = min(len(audio), int(words[-1]["end"] * rate) + int(0.18 * rate))
+    """Trim the silence at both ends, then write the sound and the word times."""
+    quiet, step = quiet_frames(audio, rate)
+    loud = np.flatnonzero(~quiet)
+    begin = max(0, int(loud[0] * step - QUIET_BEFORE * rate))
+    finish = min(len(audio), int((loud[-1] + 1) * step + QUIET_AFTER * rate))
     audio = audio[begin:finish].copy()
-    audio[-keep:] *= np.linspace(1, 0, keep)
+    tail = int(0.06 * rate)
+    audio[-tail:] *= np.linspace(1, 0, tail)
+    length = len(audio) / rate
     for word in words:
-        word["start"] = round(max(0.0, word["start"] - begin / rate), 3)
-        word["end"] = round(word["end"] - begin / rate, 3)
+        word["start"] = round(min(max(0.0, word["start"] - begin / rate), length), 3)
+        word["end"] = round(min(max(word["start"], word["end"] - begin / rate), length), 3)
     target = Path(line["wav"])
     target.parent.mkdir(parents=True, exist_ok=True)
     sf.write(target, np.clip(audio, -1, 1), rate, subtype="PCM_16")
-    timing = {"duration": len(audio) / rate, "words": words}
+    timing = {"duration": length, "words": words}
     target.with_suffix(".json").write_text(json.dumps(timing, ensure_ascii=False), encoding="utf-8")
     print(f"spoken {line['id']}", flush=True)
 

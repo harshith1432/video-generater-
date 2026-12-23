@@ -10,8 +10,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-SHORT_PAUSE = 0.28
-LONG_PAUSE = 0.65
+SHORT_PAUSE = 0.25  # seconds of silence between the two words
+LONG_PAUSE = 0.5
 
 Delivery = Literal["explain", "stress", "question", "wonder", "calm", "recap"]
 Words = dict[str, str]  # language code -> text

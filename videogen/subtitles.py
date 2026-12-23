@@ -31,7 +31,7 @@ def spoken(steps: list[dict]) -> list[dict]:
                     found.append(pack(group, step["start"]))
                     group = []
                 group.append(word)
-                if word["pause_after"] > 0.5 or (word["text"][-1] in ".?!" and sized(joined(group)) > 14):
+                if word["pause_after"] >= 0.5 or (word["text"][-1] in ".?!" and sized(joined(group)) > 14):
                     found.append(pack(group, step["start"]))
                     group = []
             if group:

@@ -19,7 +19,7 @@ from videogen.visuals.raster import Bodies, Canvas, Sky, picture
 
 WHITE, YELLOW, BLUE = "#F6F2E8", "#FFD25A", "#86C8FF"
 CORAL, GREEN, MUTED, PATH = "#FF7D6E", "#7FE3AC", "#A9B4D6", "#C6A2FF"
-FADE = 0.4
+FADE = 0.3
 
 HEADING = {"kn": "VG Baloo Tamma"}
 BODY = {"kn": "VG Noto Kannada"}
