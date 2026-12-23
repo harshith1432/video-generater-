@@ -25,6 +25,16 @@ You give it a lesson plan. It speaks the narration in each language, draws and a
 1. Double-click `setup.bat`. It installs uv, FFmpeg, Blender, the Python packages and the voices (about 1.5 GB in all).
 2. Double-click `start.bat`. Choose the lesson, the voice and the quality, then press **Make video**.
 
+## Keep two PCs the same
+
+GitHub holds the shared copy. `start.bat` fetches the newest version every time before the app opens, and the app shows its version at the top, so you can compare the two PCs. Without internet, the app opens with the version already there.
+
+To add another PC, install [Git](https://git-scm.com/download/win), run `git clone https://github.com/harshith1432/video-generater-.git`, then double-click `setup.bat` in the new folder.
+
+The `data` folder (videos, voices, trained models, training data) stays on each PC and is never uploaded. A lesson you change on one PC reaches the other only after it is put on GitHub.
+
+## What you get
+
 Finished videos are in `data/videos`. Each video comes with:
 
 - an `.mp4` that has English and Kannada subtitles as separate tracks (in VLC: Subtitle menu, or press V)

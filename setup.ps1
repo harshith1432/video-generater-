@@ -29,9 +29,12 @@ function Get-Voice($folder, $name, $url, $smallest) {
 if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { throw 'winget is missing. Install "App Installer" from the Microsoft Store, then run setup.bat again.' }
 
 Install-Program 'uv' 'astral-sh.uv' (Get-Command uv -ErrorAction SilentlyContinue)
+Install-Program 'Git' 'Git.Git' (Get-Command git -ErrorAction SilentlyContinue)
 Install-Program 'FFmpeg' 'Gyan.FFmpeg' (Get-Command ffmpeg -ErrorAction SilentlyContinue)
 $blender = (Get-Command blender -ErrorAction SilentlyContinue) -or (Test-Path "$env:ProgramFiles\Blender Foundation\Blender *\blender.exe")
 Install-Program 'Blender' 'BlenderFoundation.Blender' $blender
+
+& (Join-Path $PSScriptRoot 'update.ps1')
 
 Write-Host 'Installing the video software ...'
 foreach ($part in '.', 'tools\voice_kokoro', 'tools\voice_piper') {
