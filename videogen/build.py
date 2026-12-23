@@ -1,0 +1,83 @@
+"""Makes the finished videos of a lesson: voice, then pictures, then joining and checks."""
+
+import json
+import subprocess
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from videogen import assemble, pictures, settings, subtitles, timeline, voice
+from videogen.lesson import load_lesson
+from videogen.visuals.render import render
+
+
+@dataclass
+class Result:
+    language: str
+    video: Path
+    player: Path
+    seconds: float
+
+
+def build(
+    lesson_file: Path, languages: list[str] | None = None, quality: str = "full", silent: bool = False,
+    report: Callable[[str], None] = print,
+) -> list[Result]:  # fmt: skip
+    lesson = load_lesson(lesson_file)
+    languages = languages or lesson.languages
+    unknown = [language for language in languages if language not in lesson.languages]
+    if unknown:
+        raise ValueError(f"This lesson has no text in: {', '.join(unknown)}")
+    work = settings.home() / "work" / lesson.id
+    finished = settings.home() / "videos" / lesson.id
+    finished.mkdir(parents=True, exist_ok=True)
+    assets = pictures.make(lesson, settings.home() / "pictures", report)
+    results = []
+    for language in languages:
+        name = settings.LANGUAGE_NAMES.get(language, language)
+        report(f"{name}: speaking the lesson")
+        spoken = voice.speak(lesson, language, work / language / "voice", silent)
+        steps = timeline.build(lesson, language, spoken, str(assets))
+        (work / language / "timeline.json").write_text(json.dumps(steps, ensure_ascii=False, indent=1), encoding="utf-8")
+        report(f"{name}: drawing {len(steps)} scenes")
+        clips = render(steps, quality, work / language / "scenes", report)
+        report(f"{name}: joining")
+        stem = f"{lesson.id}_{language}" + ("" if quality == "full" else f"_{quality}") + ("_no_voice" if silent else "")
+        raw, sound = work / language / "voice_raw.wav", work / language / "voice.wav"
+        assemble.narration(steps, raw)
+        assemble.level(raw, sound)
+        tracks = []
+        for code in [language, *(other for other in lesson.languages if other != language)]:
+            items = subtitles.spoken(steps) if code == language else subtitles.translated(lesson, steps, code)
+            path = finished / f"{stem}.{code}.srt"
+            subtitles.write_srt(items, path)
+            tracks.append((code, path, items))
+        title, video = lesson.title[language], finished / f"{stem}.mp4"
+        assemble.join(clips, sound, [(code, path) for code, path, _ in tracks], title, video)
+        assemble.write_otio(steps, clips, sound, title, finished / f"{stem}.otio")
+        player = finished / f"{stem}.html"
+        named = [(code, settings.LANGUAGE_NAMES.get(code, code), items) for code, _, items in tracks]
+        subtitles.write_player(video, named, title, player)
+        seconds = steps[-1]["start"] + steps[-1]["duration"]
+        check(video, seconds, len(tracks))
+        report(f"{name}: finished, {int(seconds // 60)} min {int(seconds % 60)} s")
+        results.append(Result(language, video, player, seconds))
+    return results
+
+
+def check(video: Path, seconds: float, subtitle_tracks: int) -> None:
+    """Stop if the finished file is not what was planned."""
+    shown = subprocess.run(
+        [settings.program("ffprobe"), "-v", "error", "-show_entries", "stream=codec_type,duration", "-of", "json", str(video)],
+        capture_output=True, text=True, check=True,
+    )  # fmt: skip
+    streams = json.loads(shown.stdout)["streams"]
+    kinds = [stream["codec_type"] for stream in streams]
+    problems = []
+    if kinds.count("video") != 1 or kinds.count("audio") != 1 or kinds.count("subtitle") != subtitle_tracks:
+        problems.append(f"it should have picture, sound and {subtitle_tracks} subtitle tracks, but has {kinds}")
+    for stream in streams:
+        if stream["codec_type"] in ("video", "audio") and abs(float(stream["duration"]) - seconds) > 0.15:
+            problems.append(f"its {stream['codec_type']} lasts {stream['duration']} s, not {seconds:.2f} s")
+    if problems:
+        raise RuntimeError(f"{video.name} did not pass the final check: " + "; ".join(problems))

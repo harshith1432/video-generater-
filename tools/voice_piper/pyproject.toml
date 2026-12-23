@@ -1,0 +1,10 @@
+[project]
+name = "videogen-voice-piper"
+version = "0.1.0"
+description = "Speaks lesson lines with Piper voices. Runs as a separate program because Piper and Praat are GPL."
+license = "GPL-3.0-or-later"
+requires-python = ">=3.12,<3.14"
+dependencies = ["numpy>=2", "onnx>=1.17", "onnxruntime>=1.20", "piper-tts>=1.5", "praat-parselmouth>=0.4.5", "soundfile>=0.13"]
+
+[tool.uv]
+package = false
