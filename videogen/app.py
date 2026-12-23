@@ -60,7 +60,15 @@ def home() -> None:
     with ui.column().classes("w-full max-w-6xl mx-auto gap-4 p-4"):
         with ui.row().classes("w-full items-baseline justify-between"):
             ui.label("Video Generater").classes("text-h5")
-            ui.label(version()).classes("text-caption opacity-70")
+            opened = version()
+            shown = ui.label(opened).classes("text-caption opacity-70")
+
+        def look_for_update() -> None:
+            if version() != opened:
+                shown.text = "A new version is here. Close the app window and open start.bat again."
+                shown.classes(replace="text-body2 text-primary")
+
+        ui.timer(60, look_for_update)
         if not choices:
             ui.label(f"There are no lessons yet. Put a lesson.json in a folder inside {LESSONS}.")
             return

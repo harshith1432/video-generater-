@@ -1,11 +1,52 @@
-# Brings this folder to the newest version on GitHub. Used by setup.bat and start.bat.
+# Brings this folder to the newest version on GitHub.
+# setup.bat and start.bat run it, and Windows runs it every 10 minutes, so all PCs get a change at about the same time.
 # It never stops the app from opening: without internet, the version already here is used.
+# To stop the 10-minute updates:  powershell -ExecutionPolicy Bypass -File update.ps1 -TurnOff
 # Videos, voices, trained models and other files in "data" are not touched.
-param([string]$Source = 'https://github.com/harshith1432/video-generater-.git')
+param(
+    [string]$Source = 'https://github.com/harshith1432/video-generater-.git',
+    [switch]$Background,
+    [switch]$TurnOff
+)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $env:GIT_TERMINAL_PROMPT = '0'
 $env:GCM_INTERACTIVE = 'never'
+
+$choice = 'data/automatic_updates_off.txt'
+$taskName = 'Video Generater update ' + ($PSScriptRoot -replace '[\\/:]+', ' ')
+
+function Enable-Schedule {
+    if ((Test-Path $choice) -or -not (Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue)) { return }
+    if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) { return }
+    # conhost --headless runs it without a window popping up.
+    $script = Join-Path $PSScriptRoot 'update.ps1'
+    $run = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$script`" -Background"
+    $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument $run -WorkingDirectory $PSScriptRoot
+    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 10)
+    $limits = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
+        -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
+    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $limits | Out-Null
+    Write-Host 'Automatic updates are on: this folder is checked every 10 minutes.'
+}
+
+if ($TurnOff) {
+    New-Item -ItemType Directory -Force 'data' | Out-Null
+    Set-Content $choice 'Delete this file to turn automatic updates on again.'
+    Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+    Write-Host 'Automatic updates are off. The app still updates when you start it.'
+    exit 0
+}
+
+if ($Background) {
+    # Never change the software while a video is being made. An old mark is left from a crash.
+    $busy = Get-Item 'data/making_video.txt' -ErrorAction SilentlyContinue
+    if ($busy -and $busy.LastWriteTime -gt (Get-Date).AddHours(-6)) { exit 0 }
+}
+else {
+    try { Enable-Schedule }
+    catch { Write-Host "Windows did not allow automatic updates: $($_.Exception.Message)" -ForegroundColor Yellow }
+}
 
 function Invoke-Git {
     & git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=20 @args
@@ -60,9 +101,10 @@ try {
     else {
         Invoke-Git merge -q --ff-only origin/HEAD
     }
-    # Remember which version the packages belong to, so an interrupted update is finished next time.
-    $stamp = 'data/packages_version.txt'
-    $now = & git rev-parse HEAD
+    # Install packages only when their lists change, and finish an interrupted installation next time.
+    $lists = 'uv.lock', 'tools/voice_kokoro/uv.lock', 'tools/voice_piper/uv.lock'
+    $now = ($lists | ForEach-Object { (Get-FileHash $_).Hash }) -join ' '
+    $stamp = 'data/packages_installed.txt'
     if (-not (Test-Path $stamp) -or (Get-Content $stamp) -ne $now) {
         Update-Packages
         New-Item -ItemType Directory -Force 'data' | Out-Null
