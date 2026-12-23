@@ -5,3 +5,10 @@ __pycache__/
 .ruff_cache/
 data/
 media/
+*.onnx
+*.gguf
+*.safetensors
+*.pt
+*.ckpt
+*.mp4
+*.wav

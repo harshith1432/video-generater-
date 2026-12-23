@@ -2,6 +2,7 @@
 
 import asyncio
 import queue
+import subprocess
 from pathlib import Path
 
 from nicegui import app, run, ui
@@ -27,6 +28,16 @@ def lessons() -> dict[str, str]:
     return found
 
 
+def version() -> str:
+    """The date and id of this copy, to compare two PCs."""
+    try:
+        command = ["git", "log", "-1", "--format=%cd %h", "--date=format:%Y-%m-%d %H:%M"]
+        shown = subprocess.run(command, cwd=settings.PROJECT, capture_output=True, text=True)
+    except OSError:
+        return ""
+    return f"Version {shown.stdout.strip()}" if shown.returncode == 0 else ""
+
+
 def finished(lesson: Lesson) -> list[Path]:
     return sorted((VIDEOS / lesson.id).glob("*.html"), key=lambda file: -file.stat().st_mtime)
 
@@ -47,7 +58,9 @@ def home() -> None:
     choices = lessons()
 
     with ui.column().classes("w-full max-w-6xl mx-auto gap-4 p-4"):
-        ui.label("Video Generater").classes("text-h5")
+        with ui.row().classes("w-full items-baseline justify-between"):
+            ui.label("Video Generater").classes("text-h5")
+            ui.label(version()).classes("text-caption opacity-70")
         if not choices:
             ui.label(f"There are no lessons yet. Put a lesson.json in a folder inside {LESSONS}.")
             return
