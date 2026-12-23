@@ -1,0 +1,49 @@
+# Our own voice model, step by step, on the PC with the big graphics card. Every step can be run again and continues.
+#   run.ps1 prepare                         packages and models (about 8 GB of downloads)
+#   run.ps1 clone -Source sample.ogg        a first clone from a short sample
+#   run.ps1 listen                          hear the clone in English, Hindi and Kannada
+#   run.ps1 data -Source folder             training data from the recordings of lines\*.txt
+#   run.ps1 train                           a short test, then the training
+#   run.ps1 listen -Run v1                  blind test of the untrained and trained versions
+#   run.ps1 choose -Run v1/step_00150       use this version in the videos
+param(
+    [Parameter(Mandatory)][ValidateSet('prepare', 'clone', 'data', 'train', 'listen', 'choose')][string]$Step,
+    [string]$Source, [string]$Name = 'teacher', [string]$Run
+)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+if ($Source) { $Source = (Resolve-Path $Source).Path }
+Set-Location $PSScriptRoot
+$env:PYTHONUTF8 = '1'
+$models = [IO.Path]::GetFullPath("$PSScriptRoot\..\..\data\voices\teacher")
+$py = "$PSScriptRoot\.venv\Scripts\python.exe"
+
+function Invoke-Checked([string]$Program, [string[]]$Arguments) {
+    & $Program @Arguments
+    if ($LASTEXITCODE) { Write-Host "Stopped: $Program $Arguments. Run the same step again to continue."; exit 1 }
+}
+function Get-Model([string]$Repo, [string]$Folder, [string[]]$Files = @()) {
+    Invoke-Checked "$PSScriptRoot\.venv\Scripts\hf.exe" (@('download', $Repo) + $Files + @('--local-dir', "$models\$Folder"))
+}
+
+switch ($Step) {
+    'prepare' {
+        Invoke-Checked 'uv' @('sync')
+        Invoke-Checked $py @('-c', "import torch, torchaudio, miocodec; assert torch.cuda.is_available(), 'PyTorch cannot see the graphics card'; print(torch.__version__, torchaudio.__version__, torch.cuda.get_device_name(0))")
+        Get-Model 'SPRINGLab/Indic-Mio' 'indic-mio'
+        Get-Model 'Aratako/MioCodec-25Hz-24kHz' 'codec' @('config.yaml', 'model.safetensors')
+        Get-Model 'Cis-Labs/omniasr-ctc-300m-forced-aligner' 'aligner'
+        Write-Host 'Ready for: run.ps1 clone -Source sample.ogg'
+    }
+    'clone' { Invoke-Checked $py @('recordings.py', 'clone', $Source, '--name', $Name) }
+    'data' { Invoke-Checked $py @('recordings.py', 'data', $Source, '--name', $Name) }
+    'train' {
+        if (-not $Run) { $Run = 'v1' }
+        if (-not (Test-Path "$models\voices\$Name\runs\$Run")) {
+            Invoke-Checked $py @('train.py', '--name', $Name, '--run', "test_$(Get-Date -Format HHmmss)", '--max-steps', '10', '--save-every', '10')
+        }
+        Invoke-Checked $py @('train.py', '--name', $Name, '--run', $Run)
+    }
+    'listen' { Invoke-Checked $py (@('listen.py', '--name', $Name) + $(if ($Run) { @('--run', $Run) } else { @() })) }
+    'choose' { Invoke-Checked $py @('listen.py', '--name', $Name, '--choose', $Run) }
+}
