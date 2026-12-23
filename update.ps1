@@ -10,6 +10,10 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
+# The scheduled run can start with an old Path, from before setup.bat installed uv and Git. Read the current one.
+foreach ($scope in 'Machine', 'User') {
+    $env:Path += [IO.Path]::PathSeparator + [Environment]::GetEnvironmentVariable('Path', $scope)
+}
 $env:GIT_TERMINAL_PROMPT = '0'
 $env:GCM_INTERACTIVE = 'never'
 
@@ -42,10 +46,21 @@ if ($Background) {
     # Never change the software while a video is being made. An old mark is left from a crash.
     $busy = Get-Item 'data/making_video.txt' -ErrorAction SilentlyContinue
     if ($busy -and $busy.LastWriteTime -gt (Get-Date).AddHours(-6)) { exit 0 }
+    # Nobody sees this run, so keep what it says in a file.
+    New-Item -ItemType Directory -Force 'data' | Out-Null
+    try { Start-Transcript 'data/update_log.txt' -Force | Out-Null } catch { }
 }
 else {
     try { Enable-Schedule }
     catch { Write-Host "Windows did not allow automatic updates: $($_.Exception.Message)" -ForegroundColor Yellow }
+}
+
+function Stop-Run($code) {
+    if ($Background) {
+        try { Stop-Transcript | Out-Null } catch { }
+        exit $code  # Windows shows this as the result of the scheduled task
+    }
+    exit 0
 }
 
 function Invoke-Git {
@@ -70,7 +85,7 @@ function Update-Packages {
 
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     Write-Host 'Updates are off because Git is not installed. Run setup.bat to turn them on.'
-    exit 0
+    Stop-Run 0
 }
 
 try {
@@ -81,7 +96,7 @@ try {
     }
     if (-not (Get-Newest)) {
         Write-Host 'The software is not on GitHub yet, so there is nothing to update.'
-        exit 0
+        Stop-Run 0
     }
     & git rev-parse -q --verify HEAD | Out-Null
     if ($LASTEXITCODE -ne 0) {
@@ -107,6 +122,7 @@ try {
     $stamp = 'data/packages_installed.txt'
     if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
         Write-Host 'The packages are not installed yet. Run setup.bat to finish the setup.' -ForegroundColor Yellow
+        $unfinished = $true
     }
     elseif (-not (Test-Path $stamp) -or (Get-Content $stamp) -ne $now) {
         Update-Packages
@@ -118,5 +134,7 @@ try {
 catch {
     Write-Host "Could not update: $($_.Exception.Message). Opening the version that is already here." -ForegroundColor Yellow
     Write-Host 'This happens without internet, or when a file changed on this PC was also changed on GitHub.'
+    Stop-Run 1
 }
-exit 0
+if ($unfinished) { Stop-Run 2 }
+Stop-Run 0
