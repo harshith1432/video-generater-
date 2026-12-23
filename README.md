@@ -25,6 +25,8 @@ You give it a lesson plan. It speaks the narration in each language, draws and a
 1. Double-click `setup.bat`. It installs uv, FFmpeg, Blender, the Python packages and the voices (about 1.5 GB in all).
 2. Double-click `start.bat`. Choose the lesson, the voice and the quality, then press **Make video**.
 
+Tested on Windows 11 with Blender 5.3.1 and an NVIDIA graphics card. A draft of the Moon lesson in English and Kannada took 5.5 minutes for both.
+
 ## Keep two PCs the same
 
 GitHub holds the shared copy. Windows checks it every 10 minutes and updates the folder, also when the app is closed, so all PCs get a change at about the same time. `start.bat` checks too, before the app opens. An update waits while a video is being made. The app shows its version at the top, so you can compare two PCs, and tells you when a newer one has arrived.
