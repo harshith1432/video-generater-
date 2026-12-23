@@ -1,0 +1,28 @@
+[project]
+name = "voice-teacher"
+version = "0.1.0"
+description = "Our own voice model: speaks like a teacher, in a cloned voice"
+requires-python = "==3.12.*"
+dependencies = [
+    "torch==2.16.0",
+    "torchaudio>=2.11",
+    "transformers>=5.27.1,<6",
+    "peft>=0.22",
+    "accelerate",
+    "huggingface-hub",
+    "miocodec",
+    "numpy>=2",
+    "soundfile>=0.13",
+]
+
+[tool.uv]
+package = false
+
+[[tool.uv.index]]
+name = "pytorch"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch" }
+miocodec = { git = "https://github.com/Aratako/MioCodec", rev = "f41765d4d6f48649461fbb0c67add80169ce0f00" }
