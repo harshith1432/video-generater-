@@ -1,9 +1,73 @@
 # Video Generater
 
-Makes narrated educational videos on a local PC, without AI API keys. A fine-tuned open model writes the lesson plan and animation code. Manim, Blender and FFmpeg draw and assemble the video, and Premiere Pro is an optional finishing step.
+Makes narrated educational videos on a local PC, without AI API keys.
 
-**Status:** planning. There is no runnable code yet.
+You give it a lesson plan. It speaks the narration in each language, draws and animates the pictures in time with the words, and joins everything into one video.
 
-- [Architecture plan](docs/architecture.md)
+**Status:** first working version. It makes the lesson “Why does the Moon have phases?” in English and Kannada.
 
-Papers, datasets and model files are kept outside this repository because of their size and licences.
+## What it focuses on
+
+- **Clear visuals.** Blender draws realistic pictures, and Manim animates the diagrams and labels over them.
+- **An expressive voice.** The narrator slows down to explain and stresses the important word, and the picture reacts at the same moment.
+- **Several languages.** One lesson plan makes a video for each language. English and Kannada come first.
+- **Subtitles you can switch on and off** in the video player. They are never burned into the picture.
+
+## How it works
+
+1. A lesson plan says what is spoken, which words are stressed and what is shown.
+2. A local voice model speaks the narration and reports when each word is said.
+3. Blender and Manim make the pictures to match that timing.
+4. FFmpeg joins the video, sound and subtitles. Premiere Pro is an optional finishing step.
+
+## Use it on Windows
+
+1. Double-click `setup.bat`. It installs uv, FFmpeg, Blender, the Python packages and the voices (about 1.5 GB in all).
+2. Double-click `start.bat`. Choose the lesson, the voice and the quality, then press **Make video**.
+
+Finished videos are in `data/videos`. Each video comes with:
+
+- an `.mp4` that has English and Kannada subtitles as separate tracks (in VLC: Subtitle menu, or press V)
+- an `.html` player with subtitle buttons; keep it in the same folder as the video
+- `.srt` files for YouTube
+- an `.otio` timeline for Premiere Pro and other editors
+
+## Commands
+
+```
+uv run videogen check lessons/moon_phases/lesson.json
+uv run videogen build lessons/moon_phases/lesson.json --language en --quality draft
+uv run videogen build lessons/moon_phases/lesson.json --silent    # pictures only, no voice needed
+uv run pytest
+```
+
+## Write a lesson
+
+A lesson is one `lesson.json` file; copy `lessons/moon_phases`. Marks in a spoken line control the voice and the picture:
+
+| Mark | Meaning |
+|---|---|
+| `*word*` | stress this word: higher, longer and a little louder |
+| `\|` and `\|\|` | short and long pause |
+| `{cue}` | change the picture when the next word starts |
+
+`delivery` sets the way a line is spoken: `explain`, `stress`, `question`, `wonder`, `calm` or `recap`. The pictures and their cues are listed in `videogen/catalog.py`.
+
+## Folders
+
+| Folder | What is in it |
+|---|---|
+| `videogen/` | the app, timing, pictures, subtitles and joining |
+| `tools/voice_kokoro`, `tools/voice_piper` | the English and Kannada voices, each a separate program |
+| `tools/blender` | the script that draws 3D pictures in Blender |
+| `lessons/` | lesson plans |
+
+## Licences of parts made by others
+
+| Part | Licence or source |
+|---|---|
+| Kokoro voice model | Apache 2.0 |
+| Piper voice `kn_IN-google-medium` | trained on OpenSLR 79, Google Kannada speech, CC BY-SA 4.0: name the source when you publish a video |
+| Piper, Praat (parselmouth), eSpeak NG, Blender and the scripts that use them | GPL, kept as separate programs |
+| Baloo 2, Baloo Tamma 2 and Noto Sans fonts | SIL Open Font Licence, texts in `videogen/visuals/fonts` |
+| Moon and Earth pictures | NASA (LRO and Blue Marble), copied from public examples; confirm the source files before selling videos |

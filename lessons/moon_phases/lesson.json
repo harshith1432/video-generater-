@@ -1,0 +1,453 @@
+{
+ "format": 1,
+ "not_to_scale": true,
+ "id": "moon_phases",
+ "level": "class 8",
+ "languages": [
+  "en",
+  "kn"
+ ],
+ "title": {
+  "en": "Why does the Moon have phases?",
+  "kn": "ಚಂದ್ರನ ಆಕಾರ ಏಕೆ ಬದಲಾಗುತ್ತದೆ?"
+ },
+ "goal": {
+  "en": "Explain that half of the Moon is always lit, and that phases show how much of that half we see",
+  "kn": "ಚಂದ್ರನ ಅರ್ಧ ಭಾಗ ಯಾವಾಗಲೂ ಬೆಳಗಿರುತ್ತದೆ, ಅದರಲ್ಲಿ ನಮಗೆ ಎಷ್ಟು ಕಾಣುತ್ತದೆ ಎಂಬುದೇ ಚಂದ್ರನ ಕಲೆ ಎಂದು ವಿವರಿಸುವುದು"
+ },
+ "steps": [
+  {
+   "id": "s01",
+   "idea": "The Moon looks different on different nights",
+   "template": "sky_moon",
+   "params": {
+    "title": {
+     "en": "Why does the Moon have phases?",
+     "kn": "ಚಂದ್ರನ ಆಕಾರ ಏಕೆ ಬದಲಾಗುತ್ತದೆ?"
+    }
+   },
+   "visual_note": "A real night sky over a small town. The big round Moon fades to a thin curve, then to an empty sky. The title appears with the last question.",
+   "lines": [
+    {
+     "id": "s01_1",
+     "delivery": "wonder",
+     "say": {
+      "en": "Some nights, the Moon is {full}*big and round*. | Some nights, it is only a {thin}*thin curve*.",
+      "kn": "ಕೆಲವು ರಾತ್ರಿ, ಚಂದ್ರ {full}*ದುಂಡಗೆ* ಕಾಣುತ್ತಾನೆ. | ಕೆಲವು ರಾತ್ರಿ, {thin}*ತೆಳುವಾದ ಗೆರೆಯಂತೆ* ಕಾಣುತ್ತಾನೆ."
+     }
+    },
+    {
+     "id": "s01_2",
+     "delivery": "question",
+     "say": {
+      "en": "And some nights, {gone}you cannot see it *at all*. || {title}So what is *changing*?",
+      "kn": "ಇನ್ನು ಕೆಲವು ರಾತ್ರಿ, {gone}ಅವನು ಕಾಣುವುದೇ *ಇಲ್ಲ*. || {title}ಹಾಗಾದರೆ, *ಏನು* ಬದಲಾಗುತ್ತಿದೆ?"
+     },
+     "pause_after": 1.0
+    }
+   ]
+  },
+  {
+   "id": "s02",
+   "idea": "Two words we need: orbit and phase",
+   "template": "key_words",
+   "params": {
+    "terms": [
+     {
+      "term": {
+       "en": "Orbit",
+       "kn": "ಕಕ್ಷೆ"
+      },
+      "meaning": {
+       "en": "The Moon's path around the Earth",
+       "kn": "ಚಂದ್ರ ಭೂಮಿಯನ್ನು ಸುತ್ತುವ ದಾರಿ"
+      }
+     },
+     {
+      "term": {
+       "en": "Phase",
+       "kn": "ಚಂದ್ರನ ಕಲೆ"
+      },
+      "meaning": {
+       "en": "The shape of the bright part we see",
+       "kn": "ನಮಗೆ ಕಾಣುವ ಬೆಳಗಿದ ಭಾಗದ ಆಕಾರ"
+      }
+     }
+    ]
+   },
+   "visual_note": "Each word appears as it is spoken, with a small drawing beside it: a circular path for orbit, a crescent for phase.",
+   "lines": [
+    {
+     "id": "s02_1",
+     "delivery": "explain",
+     "say": {
+      "en": "Two words will help us. | {term1}An *orbit* is the path the Moon takes around the Earth.",
+      "kn": "ಎರಡು ಪದಗಳನ್ನು ತಿಳಿಯೋಣ. | {term1}*ಕಕ್ಷೆ* ಎಂದರೆ ಚಂದ್ರ ಭೂಮಿಯನ್ನು ಸುತ್ತುವ ದಾರಿ."
+     }
+    },
+    {
+     "id": "s02_2",
+     "delivery": "explain",
+     "say": {
+      "en": "{term2}A *phase* is the shape of the bright part we see.",
+      "kn": "{term2}*ಚಂದ್ರನ ಕಲೆ* ಎಂದರೆ ನಮಗೆ ಕಾಣುವ ಬೆಳಗಿದ ಭಾಗದ ಆಕಾರ."
+     },
+     "pause_after": 0.6
+    }
+   ]
+  },
+  {
+   "id": "s03",
+   "idea": "Half of the Moon is always lit",
+   "template": "moon_lit_half",
+   "params": {},
+   "visual_note": "A close 3D Moon with sunlight from the right. The bright half glows, then the dark half is outlined. The camera then moves around the Moon to show that the halves stay the same.",
+   "lines": [
+    {
+     "id": "s03_1",
+     "delivery": "explain",
+     "say": {
+      "en": "The Moon makes *no light* of its own. It shines because the Sun lights it.",
+      "kn": "ಚಂದ್ರನಿಗೆ *ಸ್ವಂತ ಬೆಳಕಿಲ್ಲ*. ಸೂರ್ಯನ ಬೆಳಕು ಬಿದ್ದಾಗ ಅವನು ಹೊಳೆಯುತ್ತಾನೆ."
+     }
+    },
+    {
+     "id": "s03_2",
+     "delivery": "explain",
+     "say": {
+      "en": "So {lit}*one half* is bright, | and {dark}the other half is dark.",
+      "kn": "ಹಾಗಾಗಿ {lit}*ಅರ್ಧ ಭಾಗ* ಬೆಳಗಿರುತ್ತದೆ, | {dark}ಇನ್ನರ್ಧ ಭಾಗ ಕತ್ತಲಾಗಿರುತ್ತದೆ."
+     }
+    },
+    {
+     "id": "s03_3",
+     "delivery": "stress",
+     "say": {
+      "en": "{rotate}Remember this. || *Half* of the Moon is | *always* lit.",
+      "kn": "{rotate}ಇದನ್ನು ನೆನಪಿಡಿ. || ಚಂದ್ರನ *ಅರ್ಧ ಭಾಗ* | *ಯಾವಾಗಲೂ* ಬೆಳಗಿರುತ್ತದೆ."
+     },
+     "pause_after": 1.0
+    }
+   ]
+  },
+  {
+   "id": "s04",
+   "idea": "The Moon moves, so we see its bright half from different sides",
+   "template": "orbit",
+   "params": {
+    "from_deg": 0,
+    "to_deg": 360
+   },
+   "visual_note": "The Sun, Earth and Moon from above, with the Sun on the right. The Moon travels round anticlockwise and its bright half always faces the Sun. A line of sight runs from the Earth to the Moon. Small text says “Not to scale”.",
+   "lines": [
+    {
+     "id": "s04_1",
+     "delivery": "explain",
+     "say": {
+      "en": "Now let us look from *above*. {sun}The Sun is far away, on this side. | {move}The Moon goes around the Earth about *once a month*.",
+      "kn": "ಈಗ *ಮೇಲಿನಿಂದ* ನೋಡೋಣ. {sun}ಸೂರ್ಯ ಈ ಕಡೆ, ಬಹಳ ದೂರದಲ್ಲಿದ್ದಾನೆ. | {move}ಚಂದ್ರ ಸುಮಾರು *ತಿಂಗಳಿಗೊಮ್ಮೆ* ಭೂಮಿಯನ್ನು ಸುತ್ತುತ್ತಾನೆ."
+     }
+    },
+    {
+     "id": "s04_2",
+     "delivery": "stress",
+     "say": {
+      "en": "As it moves, {sight}we see its bright half | from a *different side*. || {lit}*That* is what changes.",
+      "kn": "ಅವನು ಚಲಿಸಿದಂತೆ, {sight}ಅವನ ಬೆಳಗಿದ ಭಾಗ ನಮಗೆ | *ಬೇರೆ ಬೇರೆ ಕಡೆಯಿಂದ* ಕಾಣುತ್ತದೆ. || {lit}ಬದಲಾಗುವುದು *ಇದೇ*."
+     },
+     "pause_after": 0.8
+    }
+   ]
+  },
+  {
+   "id": "s05",
+   "idea": "New moon",
+   "template": "orbit_and_view",
+   "params": {
+    "from_deg": 0,
+    "to_deg": 0
+   },
+   "visual_note": "Split screen: the orbit on the left, what we see from Earth on the right. The Moon is on the Sun's side, so our view is dark.",
+   "lines": [
+    {
+     "id": "s05_1",
+     "delivery": "explain",
+     "say": {
+      "en": "When the Moon is on the *Sun's side*, {view}its bright half faces *away* from us. || {compare}We cannot see it. This is | *new moon*.",
+      "kn": "ಚಂದ್ರ *ಸೂರ್ಯನ ಕಡೆ* ಇದ್ದಾಗ, {view}ಅವನ ಬೆಳಗಿದ ಭಾಗ *ಆ ಕಡೆಗೆ* ಇರುತ್ತದೆ. || {compare}ನಮಗೆ ಅದು ಕಾಣುವುದಿಲ್ಲ. ಇದೇ | *ಅಮಾವಾಸ್ಯೆ*."
+     },
+     "pause_after": 0.6
+    }
+   ]
+  },
+  {
+   "id": "s06",
+   "idea": "Crescent",
+   "template": "orbit_and_view",
+   "params": {
+    "from_deg": 0,
+    "to_deg": 45
+   },
+   "visual_note": "The Moon moves a little. On the right, a thin bright slice grows on the right-hand edge.",
+   "lines": [
+    {
+     "id": "s06_1",
+     "delivery": "explain",
+     "say": {
+      "en": "{move}A few days later, the Moon has moved a little. {view}Now we see a *thin slice* of the bright half. {compare}This is a | *crescent*.",
+      "kn": "{move}ಕೆಲವು ದಿನಗಳ ನಂತರ, ಚಂದ್ರ ಸ್ವಲ್ಪ ಮುಂದೆ ಹೋಗಿದ್ದಾನೆ. {view}ಈಗ ಬೆಳಗಿದ ಭಾಗದ *ತೆಳುವಾದ ಅಂಚು* ಕಾಣುತ್ತದೆ. {compare}ಇದು | *ಬಾಲಚಂದ್ರ*."
+     },
+     "pause_after": 0.6
+    }
+   ]
+  },
+  {
+   "id": "s07",
+   "idea": "First quarter",
+   "template": "orbit_and_view",
+   "params": {
+    "from_deg": 45,
+    "to_deg": 90
+   },
+   "visual_note": "The Moon reaches the top of the orbit. On the right, the right half of its face is bright. A quarter of the orbit path is coloured.",
+   "lines": [
+    {
+     "id": "s07_1",
+     "delivery": "explain",
+     "say": {
+      "en": "{move}After about *one week*, {view}half of the Moon's face looks bright. {compare}This is | *first quarter*, because the Moon has gone a quarter of the way around.",
+      "kn": "{move}ಸುಮಾರು *ಒಂದು ವಾರದ* ನಂತರ, {view}ಚಂದ್ರನ ಮುಖದ ಅರ್ಧ ಭಾಗ ಬೆಳಗಿ ಕಾಣುತ್ತದೆ. {compare}ಇದು | *ಮೊದಲ ಪಾದ*, ಏಕೆಂದರೆ ಚಂದ್ರ ಕಾಲು ಸುತ್ತು ಮುಗಿಸಿದ್ದಾನೆ."
+     },
+     "pause_after": 0.6
+    }
+   ]
+  },
+  {
+   "id": "s08",
+   "idea": "The student predicts the full moon",
+   "template": "question",
+   "params": {
+    "text": {
+     "en": "How much of the bright half will we see?",
+     "kn": "ಬೆಳಗಿದ ಭಾಗ ಎಷ್ಟು ಕಾಣುತ್ತದೆ?"
+    },
+    "wait": 4,
+    "orbit_deg": 180
+   },
+   "visual_note": "The orbit picture stays, with the Moon opposite the Sun and a question mark where our view would be. The voice stops for 4 seconds while the student thinks.",
+   "lines": [
+    {
+     "id": "s08_1",
+     "delivery": "question",
+     "say": {
+      "en": "Now *you* think. | {think}When the Moon is on the side | *opposite* the Sun, how much of its bright half will we see?",
+      "kn": "ಈಗ *ನೀವು* ಯೋಚಿಸಿ. | {think}ಚಂದ್ರ ಸೂರ್ಯನ | *ಎದುರು ಕಡೆ* ಇದ್ದಾಗ, ಅವನ ಬೆಳಗಿದ ಭಾಗ ನಮಗೆ ಎಷ್ಟು ಕಾಣುತ್ತದೆ?"
+     }
+    }
+   ]
+  },
+  {
+   "id": "s09",
+   "idea": "Full moon",
+   "template": "orbit_and_view",
+   "params": {
+    "from_deg": 90,
+    "to_deg": 180
+   },
+   "visual_note": "The Moon swings to the far side, and our view fills until the whole face is bright. This is the most beautiful moment, so hold it.",
+   "lines": [
+    {
+     "id": "s09_1",
+     "delivery": "wonder",
+     "say": {
+      "en": "{move}*All* of it! || {view}The whole bright half faces us. {compare}This is | *full moon*, about two weeks after new moon.",
+      "kn": "{move}*ಪೂರ್ತಿಯಾಗಿ*! || {view}ಬೆಳಗಿದ ಭಾಗವೆಲ್ಲ ನಮ್ಮ ಕಡೆಗಿದೆ. {compare}ಇದೇ | *ಹುಣ್ಣಿಮೆ*. ಇದು ಅಮಾವಾಸ್ಯೆಯಾದ ಸುಮಾರು ಎರಡು ವಾರಗಳಿಗೆ ಬರುತ್ತದೆ."
+     },
+     "pause_after": 1.0
+    }
+   ]
+  },
+  {
+   "id": "s10",
+   "idea": "The whole cycle",
+   "template": "phase_strip",
+   "params": {},
+   "visual_note": "The eight phases light up one by one in a ring, in time with the words. Then the whole ring glows, with “29.5 days”.",
+   "lines": [
+    {
+     "id": "s10_1",
+     "delivery": "calm",
+     "say": {
+      "en": "From {p1}new moon, the {p2}bright part *grows* {p3}night {p4}by night, until {p5}full moon. | Then it {p6}*shrinks*, {p7}night {p8}by night, until it is new moon again.",
+      "kn": "{p1}ಅಮಾವಾಸ್ಯೆಯಿಂದ {p2}ಬೆಳಗಿದ ಭಾಗ {p3}ದಿನೇ {p4}ದಿನೇ *ಬೆಳೆದು*, {p5}ಹುಣ್ಣಿಮೆ ಆಗುತ್ತದೆ. | ನಂತರ {p6}ಅದು {p7}ದಿನೇ {p8}ದಿನೇ *ಕಡಿಮೆಯಾಗಿ*, ಮತ್ತೆ ಅಮಾವಾಸ್ಯೆ ಬರುತ್ತದೆ."
+     }
+    },
+    {
+     "id": "s10_2",
+     "delivery": "explain",
+     "say": {
+      "en": "{all}The full cycle takes about | *twenty-nine and a half days*.",
+      "kn": "{all}ಈ ಪೂರ್ಣ ಚಕ್ರಕ್ಕೆ ಸುಮಾರು | *ಇಪ್ಪತ್ತೊಂಬತ್ತೂವರೆ ದಿನ* ಬೇಕು."
+     },
+     "pause_after": 0.8
+    }
+   ]
+  },
+  {
+   "id": "s11",
+   "idea": "The Earth's shadow does not cause phases",
+   "template": "myth",
+   "params": {
+    "wrong": {
+     "en": "The Earth's shadow makes the phases",
+     "kn": "ಭೂಮಿಯ ನೆರಳಿನಿಂದ ಚಂದ್ರನ ಕಲೆಗಳು ಆಗುತ್ತವೆ"
+    },
+    "right": {
+     "en": "We see different amounts of the bright half",
+     "kn": "ಬೆಳಗಿದ ಭಾಗ ನಮಗೆ ಬೇರೆ ಬೇರೆ ಪ್ರಮಾಣದಲ್ಲಿ ಕಾಣುತ್ತದೆ"
+    }
+   },
+   "visual_note": "The wrong idea appears and is crossed out exactly on “not”. The correct idea replaces it.",
+   "lines": [
+    {
+     "id": "s11_1",
+     "delivery": "stress",
+     "say": {
+      "en": "{wrong}Many people think the Earth's *shadow* makes the phases. || {cross}It does | *not*. {right}Phases depend on how much of the bright half we see.",
+      "kn": "{wrong}ಭೂಮಿಯ *ನೆರಳಿನಿಂದ* ಹೀಗಾಗುತ್ತದೆ ಎಂದು ಹಲವರು ಭಾವಿಸುತ್ತಾರೆ. || {cross}ಅದು | *ತಪ್ಪು*. {right}ಬೆಳಗಿದ ಭಾಗ ನಮಗೆ ಎಷ್ಟು ಕಾಣುತ್ತದೆ ಎಂಬುದೇ ಕಾರಣ."
+     },
+     "pause_after": 0.5
+    }
+   ]
+  },
+  {
+   "id": "s12",
+   "idea": "The shadow causes a lunar eclipse instead",
+   "template": "eclipse_tilt",
+   "params": {
+    "tilt_deg": 5
+   },
+   "visual_note": "Side view of the Earth with its long shadow. The tilted orbit carries the Moon above the shadow. Then, on another month, the Moon passes through it and turns dull red.",
+   "lines": [
+    {
+     "id": "s12_1",
+     "delivery": "explain",
+     "say": {
+      "en": "{miss}In most months, the shadow *misses* the Moon. {hit}When it does fall on the Moon, we get a | *lunar eclipse*.",
+      "kn": "{miss}ಹೆಚ್ಚಿನ ತಿಂಗಳುಗಳಲ್ಲಿ, ಆ ನೆರಳು ಚಂದ್ರನ ಮೇಲೆ *ಬೀಳುವುದಿಲ್ಲ*. {hit}ಅದು ಬಿದ್ದಾಗ ಆಗುವುದೇ | *ಚಂದ್ರಗ್ರಹಣ*."
+     },
+     "pause_after": 0.6
+    }
+   ]
+  },
+  {
+   "id": "s13",
+   "idea": "Try it with a ball and a lamp",
+   "template": "ball_and_lamp",
+   "params": {},
+   "visual_note": "A student in a dark room faces a lamp and holds a white ball. As the student turns left, a crescent, a half and a full bright face appear on the ball.",
+   "lines": [
+    {
+     "id": "s13_1",
+     "delivery": "calm",
+     "say": {
+      "en": "Try this at home. In a dark room, {lamp}stand facing a lamp. {ball}Hold up a ball, *a little above* your head.",
+      "kn": "ಮನೆಯಲ್ಲಿ ಮಾಡಿ ನೋಡಿ. ಕತ್ತಲೆ ಕೋಣೆಯಲ್ಲಿ, {lamp}ಒಂದು ದೀಪದ ಕಡೆ ಮುಖ ಮಾಡಿ ನಿಲ್ಲಿ. {ball}ಒಂದು ಚೆಂಡನ್ನು ತಲೆಗಿಂತ *ಸ್ವಲ್ಪ ಮೇಲೆ* ಹಿಡಿಯಿರಿ."
+     }
+    },
+    {
+     "id": "s13_2",
+     "delivery": "wonder",
+     "say": {
+      "en": "{turn}Turn slowly to your left, and watch the phases appear | *on the ball*!",
+      "kn": "{turn}ನಿಧಾನವಾಗಿ ಎಡಕ್ಕೆ ತಿರುಗಿ. | *ಚೆಂಡಿನ ಮೇಲೆ* ಚಂದ್ರನ ಕಲೆಗಳು ಕಾಣುತ್ತವೆ!"
+     },
+     "pause_after": 0.8
+    }
+   ]
+  },
+  {
+   "id": "s14",
+   "idea": "Summary",
+   "template": "recap",
+   "params": {
+    "points": [
+     {
+      "en": "The Moon does not change its shape",
+      "kn": "ಚಂದ್ರನ ನಿಜವಾದ ಆಕಾರ ಬದಲಾಗುವುದಿಲ್ಲ"
+     },
+     {
+      "en": "Half of it is always lit",
+      "kn": "ಅರ್ಧ ಭಾಗ ಯಾವಾಗಲೂ ಬೆಳಗಿರುತ್ತದೆ"
+     },
+     {
+      "en": "We see more or less of the bright half",
+      "kn": "ಬೆಳಗಿದ ಭಾಗ ನಮಗೆ ಹೆಚ್ಚು ಅಥವಾ ಕಡಿಮೆ ಕಾಣುತ್ತದೆ"
+     }
+    ]
+   },
+   "visual_note": "Three short points appear one at a time, each with a small picture from the lesson. It ends on the night sky from the first scene.",
+   "lines": [
+    {
+     "id": "s14_1",
+     "delivery": "recap",
+     "say": {
+      "en": "So, {r1}the Moon does *not* change its shape. {r2}Half of it is *always* lit. | {r3}What changes is | *how much* of that half we see.",
+      "kn": "ಹಾಗಾದರೆ, {r1}ಚಂದ್ರನ ನಿಜವಾದ ಆಕಾರ *ಬದಲಾಗುವುದಿಲ್ಲ*. {r2}ಅವನ ಅರ್ಧ ಭಾಗ *ಯಾವಾಗಲೂ* ಬೆಳಗಿರುತ್ತದೆ. | {r3}ಆ ಭಾಗ ನಮಗೆ | *ಎಷ್ಟು ಕಾಣುತ್ತದೆ* ಎಂಬುದು ಬದಲಾಗುತ್ತದೆ."
+     }
+    },
+    {
+     "id": "s14_2",
+     "delivery": "question",
+     "say": {
+      "en": "Look up tonight. || Which phase do | *you* see?",
+      "kn": "ಇಂದು ರಾತ್ರಿ ಆಕಾಶ ನೋಡಿ. || *ನಿಮಗೆ* ಯಾವ ಕಲೆ ಕಾಣುತ್ತದೆ?"
+     },
+     "pause_after": 1.5
+    }
+   ]
+  }
+ ],
+ "quiz": [
+  {
+   "q": {
+    "en": "How much of the Moon does the Sun light at any time?",
+    "kn": "ಯಾವುದೇ ಸಮಯದಲ್ಲಿ ಸೂರ್ಯನ ಬೆಳಕು ಚಂದ್ರನ ಎಷ್ಟು ಭಾಗದ ಮೇಲೆ ಬೀಳುತ್ತದೆ?"
+   },
+   "a": {
+    "en": "Half.",
+    "kn": "ಅರ್ಧ ಭಾಗ."
+   }
+  },
+  {
+   "q": {
+    "en": "Where is the Moon at full moon?",
+    "kn": "ಹುಣ್ಣಿಮೆಯಂದು ಚಂದ್ರ ಎಲ್ಲಿರುತ್ತಾನೆ?"
+   },
+   "a": {
+    "en": "On the opposite side of the Earth from the Sun.",
+    "kn": "ಭೂಮಿಯಿಂದ ನೋಡಿದಾಗ ಸೂರ್ಯನ ಎದುರು ಕಡೆ."
+   }
+  },
+  {
+   "q": {
+    "en": "Why can we not see the new moon?",
+    "kn": "ಅಮಾವಾಸ್ಯೆಯಂದು ಚಂದ್ರ ನಮಗೆ ಏಕೆ ಕಾಣುವುದಿಲ್ಲ?"
+   },
+   "a": {
+    "en": "Its bright half faces away from us.",
+    "kn": "ಅವನ ಬೆಳಗಿದ ಭಾಗ ನಮ್ಮ ಕಡೆಗೆ ಇರುವುದಿಲ್ಲ."
+   }
+  },
+  {
+   "q": {
+    "en": "A friend says the Earth's shadow causes the crescent Moon. What would you say?",
+    "kn": "ಬಾಲಚಂದ್ರನಿಗೆ ಭೂಮಿಯ ನೆರಳು ಕಾರಣ ಎಂದು ಸ್ನೇಹಿತ ಹೇಳುತ್ತಾನೆ. ನೀವು ಏನು ಹೇಳುತ್ತೀರಿ?"
+   },
+   "a": {
+    "en": "No. We see only a thin slice of the bright half. The shadow causes a lunar eclipse.",
+    "kn": "ಇಲ್ಲ. ಬೆಳಗಿದ ಭಾಗದ ತೆಳುವಾದ ಅಂಚು ಮಾತ್ರ ನಮಗೆ ಕಾಣುತ್ತದೆ. ನೆರಳಿನಿಂದ ಚಂದ್ರಗ್ರಹಣ ಆಗುತ್ತದೆ."
+   }
+  }
+ ]
+}

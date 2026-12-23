@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 14px; background: #0b1024; color: #f6f2e8;
+         font: 17px/1.5 "Noto Sans", "Segoe UI", system-ui, sans-serif; }
+  #screen { position: relative; width: min(96vw, calc((100vh - 110px) * 16 / 9)); aspect-ratio: 16 / 9; background: #000; }
+  video { width: 100%; height: 100%; display: block; }
+  #words { position: absolute; left: 6%; right: 6%; bottom: 4%; text-align: center; pointer-events: none; white-space: pre-line;
+           font-size: clamp(14px, 2.6vw, 38px); line-height: 1.35; transition: bottom .2s; }
+  #words span { background: rgb(6 9 24 / .78); padding: .12em .5em; border-radius: .25em; box-decoration-break: clone;
+                -webkit-box-decoration-break: clone; }
+  #screen:hover #words { bottom: 14%; }
+  #bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  h1 { font-size: 19px; margin: 0 auto 0 0; font-weight: 600; }
+  button { font: inherit; color: inherit; background: #1b2650; border: 1px solid #3a4a86; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+  button[aria-pressed=true] { background: #ffd25a; border-color: #ffd25a; color: #14193a; }
+  button:focus-visible { outline: 3px solid #86c8ff; outline-offset: 2px; }
+  #screen:fullscreen { width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<div id="screen"><video controls controlslist="nofullscreen" preload="metadata"></video><div id="words" aria-live="off"></div></div>
+<div id="bar"><h1></h1></div>
+<script>
+const data = /*DATA*/null;
+const video = document.querySelector("video"), words = document.getElementById("words"), bar = document.getElementById("bar");
+const screenBox = document.getElementById("screen");
+document.title = data.title;
+document.querySelector("h1").textContent = data.title;
+video.src = encodeURI(data.video);
+let chosen = 0;
+const buttons = [];
+function add(text, action) {
+  const button = document.createElement("button");
+  button.textContent = text;
+  button.addEventListener("click", action);
+  bar.append(button);
+  return button;
+}
+function choose(index) {
+  chosen = index;
+  buttons.forEach((button, k) => button.setAttribute("aria-pressed", k === index + 1));
+  draw();
+}
+buttons.push(add("Subtitles off", () => choose(-1)));
+data.tracks.forEach((track, k) => buttons.push(add("Subtitles: " + track.name, () => choose(k))));
+add("Full screen", () => document.fullscreenElement ? document.exitFullscreen() : screenBox.requestFullscreen());
+function draw() {
+  const now = video.currentTime;
+  const item = chosen < 0 ? null : data.tracks[chosen].items.find(i => i.start <= now && now < i.end);
+  const text = item ? item.text : "";
+  if (words.textContent !== text) {
+    words.replaceChildren();
+    if (text) words.append(Object.assign(document.createElement("span"), { textContent: text }));
+  }
+}
+(function follow() { draw(); requestAnimationFrame(follow); })();
+document.addEventListener("keydown", event => {
+  if (event.key.toLowerCase() === "c") choose(chosen < 0 ? 0 : -1);
+});
+choose(0);
+</script>
+</body>
+</html>
