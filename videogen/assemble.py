@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from videogen import sounds
 from videogen.settings import LANGUAGE_CODES, LANGUAGE_NAMES, program
 
 LOUDNESS = "loudnorm=I=-14:TP=-1.5:LRA=11"
@@ -68,6 +69,21 @@ def level(source: Path, target: Path) -> None:
     known = ":".join(f"{name}={seen[key]}" for name, key in keys.items())
     chain = f"{LOUDNESS}:{known}:offset={seen['target_offset']}:linear=true"
     run([ffmpeg, "-y", "-i", str(source), "-af", chain, "-ar", "48000", "-ac", "2", str(target)])
+
+
+def add_sounds(voice: Path, steps: list[dict], target: Path) -> None:
+    """Mix the sound effects under the voice. They are quiet, and get quieter while someone speaks."""
+    effects = target.with_name("effects.wav")
+    samples = np.clip(sounds.track(steps) * 32767, -32768, 32767).astype(np.int16)
+    with wave.open(str(effects), "wb") as sound:
+        sound.setparams((1, 2, sounds.RATE, 0, "NONE", ""))
+        sound.writeframes(samples.tobytes())
+    mix = (
+        "[0:a]asplit=2[voice][key];[1:a]aformat=channel_layouts=stereo[raw];"
+        "[raw][key]sidechaincompress=threshold=0.05:ratio=2:attack=5:release=150[effects];"
+        "[voice][effects]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.84:level=0"
+    )
+    run([program("ffmpeg"), "-y", "-i", str(voice), "-i", str(effects), "-filter_complex", mix, "-ar", "48000", str(target)])
 
 
 def join(clips: list[Path], sound: Path, tracks: list[tuple[str, Path]], title: str, target: Path) -> None:

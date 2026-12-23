@@ -12,3 +12,4 @@ media/
 *.ckpt
 *.mp4
 *.wav
+tools/voice_teacher/uv.lock

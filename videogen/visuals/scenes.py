@@ -3,11 +3,19 @@
 import manim as m
 import numpy as np
 
+from videogen.visuals import general
 from videogen.visuals.labels import label
 from videogen.visuals.raster import Canvas
-from videogen.visuals.stage import BLUE, CORAL, GREEN, MUTED, PATH, WHITE, YELLOW, Stage, ease, rgb
+from videogen.visuals.stage import BLUE, CORAL, GREEN, MUTED, PATH, WHITE, YELLOW, ease, rgb
+from videogen.visuals.stage import Stage as AnyStage
 
 CARD = (0.075, 0.105, 0.250)
+
+
+class Stage(AnyStage):
+    """The templates in this file show the Moon and the Sun, so they always have the night sky."""
+
+    only_theme = "night_sky"
 
 
 def on_circle(x: float, y: float, radius: float, degrees: float) -> tuple[float, float]:
@@ -534,7 +542,10 @@ class Recap(Stage):
             c.paste(moonlit(self.asset("town/000.png", 14.3), 0.85), 0, 0, seen)
 
 
-SCENES: dict[str, type[Stage]] = {
+SCENES: dict[str, type[AnyStage]] = {
+    "opening": general.Opening,
+    "ideas": general.Ideas,
+    "made": general.Made,
     "title": Title,
     "sky_moon": SkyMoon,
     "key_words": KeyWords,

@@ -7,9 +7,9 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from videogen import assemble, pictures, settings, subtitles, timeline, voice
+from videogen import assemble, made, pictures, settings, sounds, subtitles, timeline, voice
 from videogen.lesson import load_lesson
-from videogen.visuals.render import render
+from videogen.visuals.render import SIZES, render
 
 
 @dataclass
@@ -39,7 +39,7 @@ def build(*args, **options) -> list[Result]:
 
 def _build(
     lesson_file: Path, languages: list[str] | None = None, quality: str = "full", silent: bool = False,
-    report: Callable[[str], None] = print,
+    report: Callable[[str], None] = print, speaker: str = "",
 ) -> list[Result]:  # fmt: skip
     lesson = load_lesson(lesson_file)
     languages = languages or lesson.languages
@@ -54,16 +54,29 @@ def _build(
     for language in languages:
         name = settings.LANGUAGE_NAMES.get(language, language)
         report(f"{name}: speaking the lesson")
-        spoken = voice.speak(lesson, language, work / language / "voice", silent)
+        spoken = voice.speak(lesson, language, work / language / "voice", silent, speaker)
         steps = timeline.build(lesson, language, spoken, str(assets))
         (work / language / "timeline.json").write_text(json.dumps(steps, ensure_ascii=False, indent=1), encoding="utf-8")
+        code_file = lesson_file.parent / "scenes.json"  # what the video model wrote for this lesson
+        codes = json.loads(code_file.read_text(encoding="utf-8")) if code_file.exists() else {}
+        made.draw(steps, codes, SIZES[quality], work / language / "made", report)
         report(f"{name}: drawing {len(steps)} scenes")
         clips = render(steps, quality, work / language / "scenes", report)
         report(f"{name}: joining")
-        stem = f"{lesson.id}_{language}" + ("" if quality == "full" else f"_{quality}") + ("_no_voice" if silent else "")
+        stem = (
+            f"{lesson.id}_{language}"
+            + ("" if quality == "full" else f"_{quality}")
+            + (f"_{speaker}" if speaker else "")
+            + ("_no_voice" if silent else "")
+        )
         raw, sound = work / language / "voice_raw.wav", work / language / "voice.wav"
         assemble.narration(steps, raw)
-        assemble.level(raw, sound)
+        if sounds.chosen(steps):
+            level = work / language / "voice_level.wav"
+            assemble.level(raw, level)
+            assemble.add_sounds(level, steps, sound)
+        else:
+            assemble.level(raw, sound)
         tracks = []
         for code in [language, *(other for other in lesson.languages if other != language)]:
             items = subtitles.spoken(steps) if code == language else subtitles.translated(lesson, steps, code)

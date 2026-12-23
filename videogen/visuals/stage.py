@@ -10,16 +10,20 @@ from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
 
+import cv2
 import manim as m
 import manimpango
 import numpy as np
 
+from videogen import theme as looks
+from videogen.visuals.backdrop import backdrop
 from videogen.visuals.labels import label
-from videogen.visuals.raster import Bodies, Canvas, Sky, picture
+from videogen.visuals.raster import Bodies, Canvas, picture
 
 WHITE, YELLOW, BLUE = "#F6F2E8", "#FFD25A", "#86C8FF"
 CORAL, GREEN, MUTED, PATH = "#FF7D6E", "#7FE3AC", "#A9B4D6", "#C6A2FF"
 FADE = 0.3
+HOLD = 1.5  # seconds a zoom stays close, at least
 
 HEADING = {"kn": "VG Baloo Tamma"}
 BODY = {"kn": "VG Noto Kannada"}
@@ -115,7 +119,8 @@ class Stage:
         self.step, self.language, self.params = step, step["language"], step["params"]
         self.length = step["duration"]
         self.canvas = Canvas(width, height)
-        self.sky, self.bodies = Sky(self.canvas), Bodies(self.canvas)
+        self.theme = looks.get(self.only_theme or step.get("theme", "night_sky"))
+        self.sky, self.bodies = backdrop(self.canvas, self.theme), Bodies(self.canvas)
         self.camera = m.Camera(
             pixel_width=width,
             pixel_height=height,
@@ -126,12 +131,15 @@ class Stage:
         self.items: list[Item] = []
         self.live: list[Callable[[float], list]] = []
         self.masks: dict[str, tuple] = {}
+        self.places: dict[str, tuple[float, float, float, float]] = {}  # cue -> x, y, width, height of what changes
         self.setup()
+        self.shots = plan_shots(step, self.places, self.theme)
         if step["not_to_scale"] and self.uses_scale:
             note = self.text(label("not_to_scale", self.language), 20, MUTED)
             self.show(note.to_corner(m.DL, buff=0.35), 0.0, "fade")
 
     uses_scale = False
+    only_theme: str | None = None  # pictures of space need the night sky
 
     def setup(self) -> None: ...
 
@@ -164,7 +172,10 @@ class Stage:
 
     # Drawings
 
-    def text(self, words: str, size: float, color: str = WHITE, heading: bool = False, width: float | None = None, left=False):
+    def text(
+        self, words: str, size: float, color: str | None = None, heading: bool = False, width: float | None = None, left=False
+    ):
+        color = color or self.theme.text
         fonts, plain = (HEADING, "VG Baloo") if heading else (BODY, "VG Noto")
         font = fonts.get(self.language, plain)
 
@@ -183,6 +194,8 @@ class Stage:
         return made if left else centre_lines(made)
 
     def show(self, mob, at=0.0, how="rise", until=None, run=0.5, pulse=(), move=None, zoom=None):
+        """Bring a drawing in at a time, normally that of a word. It starts early, so it is half there when the word starts."""
+        at = max(0.0, at - run / 2) if how != "pop" else at
         self.items.append(Item(mob, at, how, until, run, pulse, move, zoom))
         return mob
 
@@ -195,7 +208,8 @@ class Stage:
         on = self.fade(t)
         self.sky.paint(self.canvas, self.step["start"] + t)
         self.paint(self.canvas, t, on)
-        self.camera.pixel_array = self.canvas.finish()
+        x, y, scale = self.view(t)
+        self.camera.pixel_array = self.look(self.canvas.finish(), x, y, scale)
         mobs = [mob for make in self.live for mob in make(t)] if on > 0.003 else []
         for mob in mobs:
             for part in mob.family_members_with_points():
@@ -203,7 +217,43 @@ class Stage:
                 part.set_fill(opacity=part.get_fill_opacity() * on, family=False)
         mobs += [item.mob for item in self.items if item.update(t, on)]
         self.camera.capture_mobjects(mobs)
-        return self.camera.pixel_array[..., :3].copy()
+        made = self.camera.pixel_array[..., :3].copy()
+        return self.dim(made, scale) if scale > 1.001 else made
+
+    def view(self, t: float) -> tuple[float, float, float]:
+        """Where the camera looks and how close it is."""
+        for shot in self.shots:
+            near = ease(t, shot["start"], shot["in"]) * (1 - ease(t, shot["leave"], shot["out"]))
+            if near > 0:
+                return shot["x"] * near, shot["y"] * near, 1 + (shot["scale"] - 1) * near
+        return 0.0, 0.0, 1.0
+
+    def look(self, pixels: np.ndarray, x: float, y: float, scale: float) -> np.ndarray:
+        """Zoom the painted layer, and tell Manim to draw the text and lines the same way, so they stay sharp."""
+        now = (round(x, 4), round(y, 4), round(scale, 4))
+        if now != self.looking:
+            self.looking = now
+            self.camera.frame_width = 8.0 * self.canvas.width / self.canvas.height / scale
+            self.camera.frame_height = 8.0 / scale
+            self.camera.frame_center = np.array([x, y, 0.0])
+            self.camera.pixel_array_to_cairo_context.clear()  # Manim keeps the old view in here
+        if scale > 1.001:
+            cx, cy = self.canvas.place(x, y)
+            move = np.float32([[scale, 0, self.canvas.width / 2 - cx * scale], [0, scale, self.canvas.height / 2 - cy * scale]])
+            size = (self.canvas.width, self.canvas.height)
+            np.copyto(pixels, cv2.warpAffine(pixels, move, size, flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE))
+        return pixels
+
+    def dim(self, pixels: np.ndarray, scale: float) -> np.ndarray:
+        """During a zoom the edges get a little darker, which keeps the eye in the middle."""
+        if self.edges is None:
+            across, down = np.meshgrid(np.linspace(-1, 1, self.canvas.width), np.linspace(-1, 1, self.canvas.height))
+            self.edges = np.clip((np.hypot(across, down) - 0.72) / 0.6, 0, 1).astype(np.float32)[..., None].repeat(3, 2)
+        near = min(1.0, (scale - 1) / (self.theme.zoom - 1))
+        return cv2.multiply(pixels, 1 - self.edges * near * (1 - self.theme.dim) * 0.5, dtype=cv2.CV_8U)
+
+    looking = (0.0, 0.0, 1.0)
+    edges: np.ndarray | None = None
 
     def boxes(self, t: float) -> list[tuple[str, tuple[float, float, float, float]]]:
         """Where each visible text is, for the layout check."""
@@ -214,6 +264,37 @@ class Stage:
                 w, h = item.mob.width / 2, item.mob.height / 2
                 found.append((item.mob.original_text, (x - w, y - h, x + w, y + h)))
         return found
+
+
+def plan_shots(step: dict, places: dict[str, tuple[float, float, float, float]], theme: looks.Theme) -> list[dict]:
+    """Zooms that arrive as their word starts, stay long enough to look, and never show past the edge of the picture."""
+    shots: list[dict] = []
+    ready = FADE + 0.4  # first the whole picture, so nobody loses their place
+    beats = [beat for beat in step.get("beats", []) if beat["cue"] in places]
+    for index, beat in enumerate(beats):
+        if not beat["zoom"]:
+            continue
+        x, y, wide, high = places[beat["cue"]]
+        scale = min(theme.zoom, 0.86 * 14.2 / max(wide, 0.1), 0.86 * 8 / max(high, 0.1))
+        if scale < 1.08:
+            continue  # it already fills the picture
+        start = max(ready, beat["time"] - theme.zoom_in)
+        following = beats[index + 1]["time"] if index + 1 < len(beats) else step["duration"]
+        end = step["duration"] - FADE
+        leave = max(start + theme.zoom_in + HOLD, following - theme.zoom_out)
+        if leave > end - theme.zoom_out:
+            leave = step["duration"]  # stay close until the scene fades out
+        if end < start + theme.zoom_in + 0.8:
+            continue  # no time to look at it
+        wide_room, high_room = 7.11 * (1 - 1 / scale), 4 * (1 - 1 / scale)
+        shots.append(
+            {
+                "start": start, "in": theme.zoom_in, "leave": leave, "out": theme.zoom_out, "scale": scale,
+                "x": min(max(x, -wide_room), wide_room), "y": min(max(y, -high_room), high_room),
+            }
+        )  # fmt: skip
+        ready = leave + theme.zoom_out + 0.5
+    return shots
 
 
 def centre_lines(text):

@@ -13,6 +13,20 @@ You give it a lesson plan. It speaks the narration in each language, draws and a
 - **Several languages.** One lesson plan makes a video for each language. English and Kannada come first.
 - **Subtitles you can switch on and off** in the video player. They are never burned into the picture.
 
+## Three models, one video
+
+| Step | Model | Folder on the PC |
+|---|---|---|
+| 1. Read a lesson, write a story-like script | our script model | `data/script_model` |
+| 2. Draw a scene for every part | our video model | `data/model` |
+| 3. Speak it, with a built-in or cloned voice | our voice model, `tools/voice_teacher` | `data/voices/teacher` |
+
+`videogen make lesson.txt`, or **New lesson from a text** in the app, runs them one after another. The voice comes before the final drawing: the real time of every word is measured, and each picture change, zoom and sound effect is placed on its word. A scene with a drawing fault is replaced by cards with its main points.
+
+**Status:** the linking is tested with stand-ins for the models. The script model and the voice model are not trained yet.
+
+**Themes:** the subject chooses one of ten looks (`videogen/visuals/themes.json`), with its own colours, background and movement. **Sound effects** are made by `videogen/sounds.py`.
+
 ## How it works
 
 1. A lesson plan says what is spoken, which words are stressed and what is shown.
@@ -55,6 +69,7 @@ Finished videos are in `data/videos`. Each video comes with:
 ```
 uv run videogen check lessons/moon_phases/lesson.json
 uv run videogen build lessons/moon_phases/lesson.json --language en --quality draft
+uv run videogen make my_lesson.txt --language en --speaker teacher   # all three models
 uv run videogen build lessons/moon_phases/lesson.json --silent    # pictures only, no voice needed
 uv run pytest
 ```
@@ -69,7 +84,13 @@ A lesson is one `lesson.json` file; copy `lessons/moon_phases`. Marks in a spoke
 | `\|` and `\|\|` | short pause (0.25 s) and long pause (0.5 s) |
 | `{cue}` | change the picture when the next word starts |
 
-`delivery` sets the way a line is spoken: `explain`, `stress`, `question`, `wonder`, `calm` or `recap`. The pictures and their cues are listed in `videogen/catalog.py`.
+`delivery` sets the way a line is spoken: `story`, `explain`, `stress`, `question`, `wonder`, `excited`, `thinking`, `serious`, `calm` or `recap`. A step can have `beats`: a zoom or a sound effect at a cue. The pictures and their cues are listed in `videogen/catalog.py`.
+
+## Clone a voice
+
+Clone only your own voice, or one whose owner agreed. Recordings and cloned voices stay in `data`, which is never uploaded. Say in a published video that the voice is made by AI.
+
+Record the lines in `tools/voice_teacher/lines`, one file for each section, named like `en_story.ogg`. Then run the steps of `tools/voice_teacher/run.ps1`.
 
 ## Folders
 
@@ -77,6 +98,7 @@ A lesson is one `lesson.json` file; copy `lessons/moon_phases`. Marks in a spoke
 |---|---|
 | `videogen/` | the app, timing, pictures, subtitles and joining |
 | `tools/voice_kokoro`, `tools/voice_piper` | the English and Kannada voices, each a separate program |
+| `tools/voice_teacher` | our own voice model: cloning, training and listening tests; the steps are at the top of `run.ps1` |
 | `tools/blender` | the script that draws 3D pictures in Blender |
 | `lessons/` | lesson plans |
 
@@ -86,6 +108,8 @@ A lesson is one `lesson.json` file; copy `lessons/moon_phases`. Marks in a spoke
 |---|---|
 | Kokoro voice model | Apache 2.0 |
 | Piper voice `kn_IN-google-medium` | trained on OpenSLR 79, Google Kannada speech, CC BY-SA 4.0: name the source when you publish a video |
+| Indic-Mio voice model | Apache 2.0, but part of its training data (Expresso) is non-commercial: use it for private tests until this is cleared |
+| MioCodec, omniASR aligner | MIT, Apache 2.0 |
 | Piper, Praat (parselmouth), eSpeak NG, Blender and the scripts that use them | GPL, kept as separate programs |
 | Baloo 2, Baloo Tamma 2 and Noto Sans fonts | SIL Open Font Licence, texts in `videogen/visuals/fonts` |
 | Moon and Earth pictures | NASA (LRO and Blue Marble), copied from public examples; confirm the source files before selling videos |

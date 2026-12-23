@@ -15,7 +15,12 @@ def _t(about: str, cues: str = "", needs: str = "", assets: str = "") -> Templat
     return Template(about, frozenset(cues.split()), frozenset(needs.split()), frozenset(assets.split()))
 
 
+BEATS = "b1 b2 b3 b4 b5 b6 b7 b8"
+
 TEMPLATES: dict[str, Template] = {
+    "opening": _t("The lesson's title and its big question, in the lesson's theme", BEATS, "title"),
+    "ideas": _t("Words or short sentences that arrive one at a time, in the lesson's theme", BEATS, "points"),
+    "made": _t("A picture drawn by our video model", BEATS, "request points"),
     "title": _t("Lesson title on a starry sky", needs="text"),
     "sky_moon": _t("Night sky over a town, with the Moon changing", "full thin gone title", "title", "town"),
     "key_words": _t("New words with their meaning and a small drawing", "term1 term2", "terms"),

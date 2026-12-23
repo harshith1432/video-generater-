@@ -43,6 +43,10 @@ def translated(lesson: Lesson, steps: list[dict], language: str) -> list[dict]:
     """Subtitles in another language, spread over the time each line is spoken."""
     found = []
     for plan, step in zip(lesson.steps, steps, strict=True):
+        if plan.own_lines:  # the lines do not match one to one, so share out the whole time of the step
+            text = " ".join(line.subtitle(language) for line in plan.spoken(language))
+            found += spread(text, step["start"] + step["lines"][0]["start"], step["start"] + step["lines"][-1]["end"])
+            continue
         for line, timed in zip(plan.lines, step["lines"], strict=True):
             found += spread(line.subtitle(language), step["start"] + timed["start"], step["start"] + timed["end"])
     return tidy(found)
