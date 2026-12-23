@@ -1,0 +1,17 @@
+# Large or licensed files stay out of the repository
+research/
+data/
+models/
+outputs/
+*.parquet
+*.safetensors
+*.gguf
+*.mp4
+*.wav
+*.blend1
+
+# Secrets and local settings
+.env
+
+__pycache__/
+.venv/
