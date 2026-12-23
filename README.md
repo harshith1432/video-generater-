@@ -27,9 +27,15 @@ You give it a lesson plan. It speaks the narration in each language, draws and a
 
 ## Keep two PCs the same
 
-GitHub holds the shared copy. `start.bat` fetches the newest version every time before the app opens, and the app shows its version at the top, so you can compare the two PCs. Without internet, the app opens with the version already there.
+GitHub holds the shared copy. Windows checks it every 10 minutes and updates the folder, also when the app is closed, so all PCs get a change at about the same time. `start.bat` checks too, before the app opens. An update waits while a video is being made. The app shows its version at the top, so you can compare two PCs, and tells you when a newer one has arrived.
 
-To add another PC, install [Git](https://git-scm.com/download/win), run `git clone https://github.com/harshith1432/video-generater-.git`, then double-click `setup.bat` in the new folder.
+To add another PC, install [Git](https://git-scm.com/download/win) and run this in PowerShell, then double-click `setup.bat` in the new folder:
+
+```
+git clone https://github.com/harshith1432/video-generater-.git "$HOME\Video Generater"
+```
+
+To stop the 10-minute updates, run `powershell -ExecutionPolicy Bypass -File update.ps1 -TurnOff`.
 
 The `data` folder (videos, voices, trained models, training data) stays on each PC and is never uploaded. A lesson you change on one PC reaches the other only after it is put on GitHub.
 

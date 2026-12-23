@@ -3,6 +3,7 @@
 import json
 import subprocess
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,7 +20,24 @@ class Result:
     seconds: float
 
 
-def build(
+@contextmanager
+def making_video():
+    """A mark that tells update.ps1 not to change the software now."""
+    mark = settings.PROJECT / "data" / "making_video.txt"
+    mark.parent.mkdir(parents=True, exist_ok=True)
+    mark.write_text("A video is being made.", encoding="utf-8")
+    try:
+        yield
+    finally:
+        mark.unlink(missing_ok=True)
+
+
+def build(*args, **options) -> list[Result]:
+    with making_video():
+        return _build(*args, **options)
+
+
+def _build(
     lesson_file: Path, languages: list[str] | None = None, quality: str = "full", silent: bool = False,
     report: Callable[[str], None] = print,
 ) -> list[Result]:  # fmt: skip
