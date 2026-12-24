@@ -189,6 +189,17 @@ def to_check(rows: list[dict], done: dict, also: list[str]) -> list[dict]:
     return list(out.values())
 
 
+PLAYER = """// Previews inside apps often block audio players. Web Audio plays the same sound there.
+let sound=null,now=null;
+function stop(){if(!now)return;const old=now;now=null;old.node.onended=null;old.node.stop();old.button.textContent="Play";old.bar.value=0}
+async function play(d,button,bar){const same=now&&now.button===button;stop();if(same)return;
+try{sound=sound||new AudioContext();await sound.resume();
+d.ready=d.ready||await sound.decodeAudioData(Uint8Array.from(atob(d.sound),c=>c.charCodeAt(0)).buffer);stop();
+const node=sound.createBufferSource();node.buffer=d.ready;node.connect(sound.destination);node.onended=stop;node.start();
+const mine=now={node,button,bar},from=sound.currentTime;button.textContent="Stop";
+(function move(){if(now!==mine)return;bar.value=Math.min(1,(sound.currentTime-from)/d.ready.duration);requestAnimationFrame(move)})()
+}catch(e){button.textContent="Cannot play here: "+e.message}}"""
+
 CHECK_PAGE = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Check your voice pieces</title><style>
 body{font:18px/1.5 system-ui;max-width:720px;margin:auto;padding:16px;color:#1c2430;background:#fff}
@@ -202,16 +213,7 @@ button{font:inherit;padding:10px 18px}</style>
 <script>const DATA=__DATA__,KINDS=["Good","Someone else speaks","Music or noise","Words are wrong"],KEY="voice-pieces";
 let seen={};try{seen=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
 const main=document.querySelector("main"),area=document.querySelector("textarea"),note=document.querySelector("#copy+span");
-// Previews inside apps often block audio players. Web Audio plays the same sound there.
-let sound=null,now=null;
-function stop(){if(!now)return;const old=now;now=null;old.node.onended=null;old.node.stop();old.button.textContent="Play";old.bar.value=0}
-async function play(d,button,bar){const same=now&&now.button===button;stop();if(same)return;
-try{sound=sound||new AudioContext();await sound.resume();
-d.ready=d.ready||await sound.decodeAudioData(Uint8Array.from(atob(d.sound),c=>c.charCodeAt(0)).buffer);stop();
-const node=sound.createBufferSource();node.buffer=d.ready;node.connect(sound.destination);node.onended=stop;node.start();
-const mine=now={node,button,bar},from=sound.currentTime;button.textContent="Stop";
-(function move(){if(now!==mine)return;bar.value=Math.min(1,(sound.currentTime-from)/d.ready.duration);requestAnimationFrame(move)})()
-}catch(e){button.textContent="Cannot play here: "+e.message}}
+__PLAYER__
 
 function write(){const rows=DATA.filter(d=>(seen[d.id]||[]).length);
 area.value=rows.map(d=>d.id+": "+seen[d.id].join(", ")).join("\\n");note.textContent=rows.length+" of "+DATA.length+" done";
@@ -229,7 +231,9 @@ catch(e){area.select();document.execCommand("copy");note.textContent="Copied. If
 
 def check_page(rows: list[dict], sound: dict[str, bytes]) -> str:
     data = [{"id": row["id"], "text": row["text"], "sound": base64.b64encode(sound[row["id"]]).decode()} for row in rows]
-    return CHECK_PAGE.replace("__DATA__", json.dumps(data, ensure_ascii=False).replace("<", "\\u003c"))
+    return CHECK_PAGE.replace("__PLAYER__", PLAYER).replace(
+        "__DATA__", json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
+    )
 
 
 def minutes(rows: list[dict]) -> float:

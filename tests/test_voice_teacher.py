@@ -1,5 +1,6 @@
 """The parts of our voice model's tools that need no graphics card and no model files."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -8,6 +9,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "tools/voice_teacher"))
 import align
+import compare
+import listen
 import mio
 import recordings
 import train
@@ -295,3 +298,28 @@ def test_the_page_to_check_has_every_kind_of_doubt():
     assert text.count("</script>") == 1 and "Copy answers" in text
     script = text.split("<script>")[1]
     assert 'join("\\n")' in script and "\n" not in script.split('join("')[2].split('")')[0]
+
+
+def test_the_melody_of_a_voice_is_measured():
+    time = np.arange(2 * compare.RATE) / compare.RATE
+    flat = sum(0.1 / n * np.sin(2 * np.pi * 120 * n * time) for n in (1, 2, 3))
+    assert abs(np.median(compare.pitch_of(flat)) - 120) < 3
+    swing = np.cumsum(120 * 2 ** (np.sin(2 * np.pi * time) / 3)) / compare.RATE  # four semitones up and down
+    lively = sum(0.1 / n * np.sin(2 * np.pi * n * swing) for n in (1, 2, 3))
+    one, other = compare.way_of_speaking(flat, "ab cd"), compare.way_of_speaking(lively, "ab cd")
+    assert one["pitch"] < 0.5 and 6 < other["pitch"] < 9 and one["speed"] == 2
+
+
+def test_each_run_is_compared_at_its_best_and_last_save(tmp_path):
+    for step, check in ((25, 7.2), (50, 7.0), (75, 7.1)):
+        folder = tmp_path / f"runs/v1/step_{step:05d}"
+        folder.mkdir(parents=True)
+        (folder / "done").write_text(json.dumps({"check": check}))
+    assert list(compare.saves_to_try(tmp_path, ["v1"])) == ["untrained", "v1/step_00050", "v1/step_00075"]
+    assert list(listen.versions(tmp_path, "v1/step_00050")) == ["untrained", "v1/step_00050"]
+
+
+def test_the_blind_page_does_not_tell_which_voice_is_which():
+    takes = [{"letter": letter, "sound": "AAAA"} for letter in "AB"]
+    text = listen.listening_page("t", [{"id": "en_0", "text": "</script>", "takes": takes}])
+    assert text.count("</script>") == 1 and "untrained" not in text and "__" not in text and 'join("\\n")' in text

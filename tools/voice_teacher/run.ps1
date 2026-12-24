@@ -6,10 +6,11 @@
 #   run.ps1 videos -Source folder -Sample sample.ogg [-Cpu] [-Codes] [-Match 0.8] [-Quiet 20]     your speech from your own videos
 #   run.ps1 words                           writes down what you say in those pieces, before videos -Codes
 #   run.ps1 train                           a short test, then the training
-#   run.ps1 listen -Run v1                  blind test of the untrained and trained versions
+#   run.ps1 compare -Run v1,v2              measures these runs on lines they never saw
+#   run.ps1 listen -Run v1/step_00150       blind test of this version against the untrained one
 #   run.ps1 choose -Run v1/step_00150       use this version in the videos
 param(
-    [Parameter(Mandatory)][ValidateSet('prepare', 'clone', 'data', 'videos', 'words', 'train', 'listen', 'choose')][string]$Step,
+    [Parameter(Mandatory)][ValidateSet('prepare', 'clone', 'data', 'videos', 'words', 'train', 'compare', 'listen', 'choose')][string]$Step,
     [string]$Source, [string]$Name = 'teacher', [string]$Run, [string]$Sample, [switch]$Cpu, [switch]$Codes, [double]$Match, [double]$Quiet, [string[]]$Also
 )
 $ErrorActionPreference = 'Stop'
@@ -18,6 +19,7 @@ if ($Source) { $Source = (Resolve-Path $Source).Path }
 if ($Sample) { $Sample = (Resolve-Path $Sample).Path }
 Set-Location $PSScriptRoot
 $env:PYTHONUTF8 = '1'
+$env:USE_HUB_KERNELS = 'NO'  # no program code from Hugging Face that nobody asked for
 $models = [IO.Path]::GetFullPath("$PSScriptRoot\..\..\data\voices\teacher")
 $env:TORCH_HOME = "$models\torch"  # MioCodec downloads one more model by itself
 $py = "$PSScriptRoot\.venv\Scripts\python.exe"
@@ -64,6 +66,7 @@ switch ($Step) {
         }
         Invoke-Checked $py @('train.py', '--name', $Name, '--run', $Run)
     }
+    'compare' { Invoke-Checked $py (@('compare.py', '--name', $Name, '--runs') + $Run.Split(',')) }
     'listen' { Invoke-Checked $py (@('listen.py', '--name', $Name) + $(if ($Run) { @('--run', $Run) } else { @() })) }
     'choose' { Invoke-Checked $py @('listen.py', '--name', $Name, '--choose', $Run) }
 }

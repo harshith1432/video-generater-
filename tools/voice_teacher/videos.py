@@ -15,6 +15,7 @@ import hashlib
 import html
 import itertools
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -26,6 +27,8 @@ from pathlib import Path
 
 import numpy as np
 
+# transformers would otherwise fetch extra program code (kernels-community) from Hugging Face and run it on its own.
+os.environ["USE_HUB_KERNELS"] = "NO"
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 MEDIA = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".3gp", ".m4a", ".mp3", ".wav", ".ogg", ".opus", ".flac", ".aac"}

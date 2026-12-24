@@ -14,6 +14,8 @@ import shutil
 import time
 from pathlib import Path
 
+# transformers would otherwise fetch extra program code (kernels-community) from Hugging Face and run it on its own.
+os.environ["USE_HUB_KERNELS"] = "NO"
 HERE = Path(__file__).parent
 
 

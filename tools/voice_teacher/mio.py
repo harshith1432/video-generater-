@@ -2,10 +2,13 @@
 
 import itertools
 import json
+import os
 from pathlib import Path
 
 import numpy as np
 
+# transformers would otherwise fetch extra program code (kernels-community) from Hugging Face and run it on its own.
+os.environ["USE_HUB_KERNELS"] = "NO"
 PUNCTUATION = ".,;:!?…—\"'“”‘’()।॥"
 CODES = 12800
 PER_SECOND = 25
