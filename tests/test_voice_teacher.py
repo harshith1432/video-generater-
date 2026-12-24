@@ -371,3 +371,8 @@ def test_pauses_are_found_between_the_words():
     (start, end), *more = talking.silences(audio, RATE)
     assert abs(start - 1.5) < 0.05 and abs(end - 2.0) < 0.05 and not more
     assert talking.around([(1.5, 2.0)], ["a", "so", "b"], [(0, 0.7), (0.8, 1.5), (2.0, 3.0)]) == [("so", "b")]
+
+
+def test_a_way_of_speaking_is_read_from_its_name():
+    assert compare.way_of("untrained at 1.2") == (1.2, "") and compare.way_of("v1/step_00025") == (0.8, "")
+    assert compare.way_of("untrained at 0.8 <happy>") == (0.8, "<happy>")
