@@ -3,14 +3,14 @@
 #   run.ps1 clone -Source sample.ogg        a first clone from a short sample
 #   run.ps1 listen                          hear the clone in English, Hindi and Kannada
 #   run.ps1 data -Source folder             training data from the recordings of lines\*.txt
-#   run.ps1 videos -Source folder -Sample sample.ogg [-Cpu] [-Codes] [-Match 0.8]     your speech from your own videos
+#   run.ps1 videos -Source folder -Sample sample.ogg [-Cpu] [-Codes] [-Match 0.8] [-Quiet 20]     your speech from your own videos
 #   run.ps1 words                           writes down what you say in those pieces, before videos -Codes
 #   run.ps1 train                           a short test, then the training
 #   run.ps1 listen -Run v1                  blind test of the untrained and trained versions
 #   run.ps1 choose -Run v1/step_00150       use this version in the videos
 param(
     [Parameter(Mandatory)][ValidateSet('prepare', 'clone', 'data', 'videos', 'words', 'train', 'listen', 'choose')][string]$Step,
-    [string]$Source, [string]$Name = 'teacher', [string]$Run, [string]$Sample, [switch]$Cpu, [switch]$Codes, [double]$Match
+    [string]$Source, [string]$Name = 'teacher', [string]$Run, [string]$Sample, [switch]$Cpu, [switch]$Codes, [double]$Match, [double]$Quiet
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -45,6 +45,7 @@ switch ($Step) {
     'videos' {
         $list = @('videos.py', $Source, '--sample', $Sample, '--name', $Name)
         if ($Match) { $list += @('--match', "$Match") }
+        if ($Quiet) { $list += @('--quiet', "$Quiet") }
         if ($Cpu) { $list += '--cpu' }
         if ($Codes) { $list += '--codes' }
         Invoke-Checked $py $list
