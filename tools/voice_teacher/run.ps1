@@ -4,11 +4,12 @@
 #   run.ps1 listen                          hear the clone in English, Hindi and Kannada
 #   run.ps1 data -Source folder             training data from the recordings of lines\*.txt
 #   run.ps1 videos -Source folder -Sample sample.ogg [-Cpu] [-Codes] [-Match 0.8]     your speech from your own videos
+#   run.ps1 words                           writes down what you say in those pieces, before videos -Codes
 #   run.ps1 train                           a short test, then the training
 #   run.ps1 listen -Run v1                  blind test of the untrained and trained versions
 #   run.ps1 choose -Run v1/step_00150       use this version in the videos
 param(
-    [Parameter(Mandatory)][ValidateSet('prepare', 'clone', 'data', 'videos', 'train', 'listen', 'choose')][string]$Step,
+    [Parameter(Mandatory)][ValidateSet('prepare', 'clone', 'data', 'videos', 'words', 'train', 'listen', 'choose')][string]$Step,
     [string]$Source, [string]$Name = 'teacher', [string]$Run, [string]$Sample, [switch]$Cpu, [switch]$Codes, [double]$Match
 )
 $ErrorActionPreference = 'Stop'
@@ -47,6 +48,11 @@ switch ($Step) {
         if ($Cpu) { $list += '--cpu' }
         if ($Codes) { $list += '--codes' }
         Invoke-Checked $py $list
+    }
+    'words' {
+        # This model asks each person to accept its terms on its page first, and then to sign in once with hf.exe auth login.
+        if (-not (Test-Path "$models\writer\indic_transcribe")) { Get-Model 'bodhan-ai/indic-transcribe-core' 'writer' }
+        Invoke-Checked $py (@('words.py', '--name', $Name) + $(if ($Source) { @('--file', $Source) } else { @() }))
     }
     'train' {
         if (-not $Run) { $Run = 'v1' }

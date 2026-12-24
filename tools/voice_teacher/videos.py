@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import unicodedata
 import zipfile
 from collections import Counter
 from pathlib import Path
@@ -33,7 +34,7 @@ QUIET_BEHIND = 25.0  # dB between the voice and what is left when it pauses; mus
 SAME_VOICE = (
     0.86  # likeness to the sample, up to 1, as the model's makers advise; `limit` lowers it when the sample asks for that
 )
-LOWEST = 0.75  # but never below this
+LOWEST = 0.84  # but never below this: four other voices reached 0.82 on 2026-12-24
 SHORT_PART = 0.06  # three seconds may be this much less like the sample than a whole piece
 WORTH_READING = 0.6  # below this it is surely someone else, and the words are not written down
 SURE = -0.6  # mean score of the recognised letters
@@ -141,6 +142,19 @@ def stressed(audio: np.ndarray, rate: int, words: list[str], times: list[tuple[f
     return [index in chosen for index in range(len(words))]
 
 
+def chosen_words(good: list[dict], heard: dict, corrected: dict) -> list[dict]:
+    """Rows with the text to teach. A person's correction wins, and an empty one means: do not use this piece."""
+    from words import AGREE
+
+    out = []
+    for row in good:
+        found = heard.get(row["id"], {"text": "", "agree": 0.0})
+        text = corrected[row["id"]] if row["id"] in corrected else found["text"] if found["agree"] >= AGREE else ""
+        if text:
+            out.append(row | {"text": text, "lang": language_of(text)})
+    return out
+
+
 class Ear:
     """Tells whether a piece is the voice of the sample."""
 
@@ -234,7 +248,7 @@ def page(rows: list[dict], sound: dict[str, bytes]) -> str:
         "<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>Is this you?</title>"
         "<style>body{font:18px system-ui;max-width:720px;margin:auto;padding:16px}section{border-top:1px solid #999}audio{width:100%}</style>"
         "<h1>Is this only you?</h1><p>Write down two kinds of numbers: pieces marked as used where someone else speaks or music plays, "
-        "and pieces marked as left out that are only you.</p>" + "".join(parts)
+        "and pieces marked as left out that are only you. The words shown are only a rough first hearing.</p>" + "".join(parts)
     )
 
 
@@ -344,21 +358,21 @@ def main() -> None:
 
 
 def make_rows(o, home: Path, clips: Path, good: list[dict], aligner, device: str) -> None:
-    """The training rows: the words with their stress, and the sound codes. Corrected words in corrections.json win."""
+    """The training rows: the words with their stress, and the sound codes. The words come from words.json and corrections.json."""
     import soundfile as sf
     import torch
     from mio import load_codec, prompt
 
+    heard = home / "words.json"
+    if not heard.exists():
+        raise SystemExit("The words are not written down yet. Run the step words first.")
     codec = load_codec(o.models / "codec", device)
     fixed = home / "corrections.json"
     corrected = json.loads(fixed.read_text(encoding="utf-8")) if fixed.exists() else {}
     rows = []
-    for row in good:
-        text = corrected.get(row["id"], row["text"])
-        if not text:  # an empty correction means: do not use this piece
-            continue
+    for row in chosen_words(good, json.loads(heard.read_text(encoding="utf-8")), corrected):
         audio, rate = sf.read(clips / f"{row['id']}.wav")
-        words = text.split()
+        words = row["text"].split()
         try:
             times, _ = aligner.words(audio, rate, words)
         except ValueError:
@@ -366,7 +380,8 @@ def make_rows(o, home: Path, clips: Path, good: list[dict], aligner, device: str
         marks = stressed(audio, rate, words, times)
         gaps = [after[0] - before[1] for before, after in itertools.pairwise(times)] + [0.0]
         said = [{"text": w, "stress": mark, "pause_after": gap if gap > 0.25 else 0} for w, mark, gap in zip(words, marks, gaps)]
-        said[-1]["text"] += "."
+        if said[-1]["text"][-1].isalnum() or unicodedata.category(said[-1]["text"][-1]) in ("Mn", "Mc"):
+            said[-1]["text"] += "."
         line = prompt(said, "")
         sound = torch.from_numpy(audio.astype(np.float32)).to(device)
         if codec.config.sample_rate != rate:

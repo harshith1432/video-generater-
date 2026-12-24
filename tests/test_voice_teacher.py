@@ -12,6 +12,7 @@ import mio
 import recordings
 import train
 import videos
+import words
 
 DELIVERIES = {"story", "explain", "stress", "question", "wonder", "excited", "thinking", "serious", "calm", "recap"}
 
@@ -237,7 +238,19 @@ def test_the_limit_follows_the_languages_of_the_sample():
         return np.array([[np.cos(np.radians(d)), np.sin(np.radians(d))] for d in degrees])
 
     assert videos.limit(at(0, 5, 10)) == videos.SAME_VOICE
-    assert videos.limit(at(0, 5, 40)) == pytest.approx(np.cos(np.radians(35)) - 0.02)
-    assert videos.limit(at(0, 80)) == videos.LOWEST
+    assert videos.limit(at(0, 5, 40)) == videos.LOWEST
+    assert videos.limit(at(0, 5, 34)) == pytest.approx(np.cos(np.radians(29)) - 0.02)
     english = {"behind": 40.0, "like": 0.8, "weakest": 0.76, "sure": -0.1, "text": "one two three"}
     assert videos.judge(english) == "another voice" and videos.judge(english, 0.79) == ""
+
+
+def test_words_are_used_only_when_two_models_agree():
+    rough = "this is my vice so basicully i'm giving this vice"
+    good = "This is my voice, so basically I'm giving this voice."
+    assert words.agreement(rough, good) > 0.8
+    assert words.agreement("ಸೋ ನಾನಿವಾಗ ನಂದು", "सो नानिवाग नंदु") == 0  # the same sounds in other letters
+    assert words.text_of([{"text": " one\n two "}]) == "one two"
+    rows = [{"id": name, "text": rough, "lang": "kn"} for name in "abcd"]
+    heard = {"a": {"text": good, "agree": 0.9}, "b": {"text": "no", "agree": 0.1}, "c": {"text": good, "agree": 0.9}}
+    found = videos.chosen_words(rows, heard, {"c": "", "b": "ಸರಿ"})
+    assert [(row["id"], row["text"], row["lang"]) for row in found] == [("a", good, "en"), ("b", "ಸರಿ", "kn")]
