@@ -1,6 +1,7 @@
 """Measures versions of the voice on lines that were kept out of the training.
 
 python compare.py --name teacher --runs v1 v2 v3
+python compare.py --name teacher --ways 1.0 1.2 "0.8 <happy>"     the untrained model, spoken more freely or with a feeling
 
 From each run it takes the save with the best check and the last one, and always the untrained model. Every version says
 the kept lines and the lines of listen.py three times. All takes count, not only the best, so luck matters less:
@@ -18,6 +19,7 @@ The row "real" is the speaker. The nearer to it, the better.
 import argparse
 import gc
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -75,22 +77,29 @@ def saves_to_try(home: Path, runs: list[str]) -> dict[str, Path | None]:
     return found
 
 
+def way_of(version: str) -> tuple[float, str]:
+    """How freely a version speaks, and the feeling it is asked for: "untrained at 0.8 <happy>"."""
+    temperature, _, feeling = version.partition(" at ")[2].partition(" ")
+    return float(temperature or 0.8), feeling
+
+
 def table(measured: dict[str, list[dict]]) -> str:
     """One line for each version, over all languages and for each one."""
-    out = [f"{'':22}{'':5}" + "".join(f"{kind:>8}" for kind in KINDS)]
+    out = [f"{'':30}{'':5}" + "".join(f"{kind:>8}" for kind in KINDS)]
     for version, takes in measured.items():
         for lang in ("all", "en", "kn", "hi"):
             mine = [take for take in takes if lang in ("all", take["lang"])]
             if mine:
                 means = [np.mean([take[kind] for take in mine if kind in take] or [np.nan]) for kind in KINDS]
-                out.append(f"{version if lang == 'all' else '':22}{lang:5}" + "".join(f"{mean:8.2f}" for mean in means))
+                out.append(f"{version if lang == 'all' else '':30}{lang:5}" + "".join(f"{mean:8.2f}" for mean in means))
     return "\n".join(out)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", default="teacher")
-    ap.add_argument("--runs", nargs="+", required=True)
+    ap.add_argument("--runs", nargs="+", default=[])
+    ap.add_argument("--ways", nargs="+", default=[], help="temperatures, each with a feeling after it if wanted")
     ap.add_argument("--models", type=Path, default=HERE.parent.parent / "data" / "voices" / "teacher")
     o = ap.parse_args()
 
@@ -138,17 +147,21 @@ def main() -> None:
             if clip.exists():
                 done["real"].append(measure(own(row), row["lang"], said(row["text"])) | {"file": str(clip), "ended": 1.0})
         save(target, done)
-    for version, adapter in saves_to_try(home, o.runs).items():
+    versions = saves_to_try(home, o.runs) | {f"untrained at {way}": None for way in o.ways}
+    for version, adapter in versions.items():
         if version in done:
             continue
         torch.manual_seed(0)
         voice = Voice(o.models, o.name, adapter, trained=bool(adapter))
-        folder = out / version.replace("/", "_")
+        temperature, feeling = way_of(version)
+        folder = out / re.sub(r"[^\w.]+", "_", version)
         folder.mkdir(exist_ok=True)
         takes = []
         for name, lang, line, way in lines:
             text = prompt(marked_words(line), way, voice.learned) if way else line
-            for number, (audio, ended) in enumerate(voice.takes(text, TAKES, 20)):
+            if feeling:
+                text = f"{re.sub(r' <[a-z]+>$', '', text)} {feeling}"
+            for number, (audio, ended) in enumerate(voice.takes(text, TAKES, 20, temperature)):
                 file = folder / f"{name}_{number}.wav"
                 sf.write(file, audio, voice.rate)
                 takes.append(measure(load(file, RATE), lang, said(line)) | {"file": str(file), "ended": float(ended)})
