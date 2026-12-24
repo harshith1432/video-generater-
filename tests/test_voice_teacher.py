@@ -1,6 +1,8 @@
 """The parts of our voice model's tools that need no graphics card and no model files."""
 
 import json
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -10,6 +12,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent / "tools/voice_teacher"))
 import align
 import compare
+import expression
 import listen
 import many
 import mio
@@ -446,3 +449,32 @@ def test_a_calmer_everyday_clip_comes_before_a_lively_formal_one():
     chosen = many.choose(rows, 1.0)
     kinds = [texts.index(one["text"]) for one in chosen]
     assert 1 not in kinds and kinds == sorted(kinds) and min(one["lively"] for one in chosen if one["text"] == texts[0]) < 0.4
+
+
+def test_an_important_word_is_higher_and_the_times_follow_the_pace():
+    if (
+        not shutil.which("ffmpeg")
+        or "rubberband" not in subprocess.run(["ffmpeg", "-filters"], capture_output=True, text=True).stdout
+    ):
+        pytest.skip("this ffmpeg cannot change the pitch")
+    rate, words = 24000, [{"text": "a"}, {"text": "b", "stress": True}, {"text": "c"}]
+    tone = np.sin(2 * np.pi * 150 * np.arange(3 * rate) / rate) * 0.2
+    marks = [(0.0, 1.0), (1.0, 2.0), (2.0, 3.0)]
+    out, times = expression.shape(tone, rate, words, marks, "thinking")
+    pace = expression.FEELINGS["thinking"]["pace"]
+    assert abs(len(out) / rate - 3 / pace) < 0.05 and times[1] == (1 / pace, 2 / pace)
+
+    def pitch(at: float) -> float:
+        part = out[int(at * rate) : int(at * rate) + rate // 4]
+        return np.argmax(np.abs(np.fft.rfft(part * np.hanning(len(part)), 2**17))) * rate / 2**17
+
+    assert pitch(0.4 / pace) == pytest.approx(150 * 2 ** (-0.8 / 12), rel=0.03)  # half a semitone
+    assert pitch(1.4 / pace) == pytest.approx(150 * 2 ** (0.7 / 12), rel=0.03)
+
+
+def test_every_way_of_speaking_has_a_feeling():
+    from voice_shared import DELIVERY
+
+    assert set(expression.FEELINGS) == set(DELIVERY)
+    flat, moving = np.full(50, 120.0), 120 * 2 ** (np.sin(np.arange(50)) / 2)
+    assert expression.lively(flat, np.zeros(50)) == 0 < expression.lively(moving, np.sin(np.arange(50)))
