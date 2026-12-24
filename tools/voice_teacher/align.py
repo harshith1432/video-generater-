@@ -1,10 +1,13 @@
 """Finds when each word is said, by matching the known text to the sound (CTC forced alignment)."""
 
 import itertools
+import os
 from pathlib import Path
 
 import numpy as np
 
+# transformers would otherwise fetch extra program code (kernels-community) from Hugging Face and run it on its own.
+os.environ["USE_HUB_KERNELS"] = "NO"
 PUNCTUATION = " .,;:!?…—–-\"'“”‘’()[]।॥*|"
 RATE = 16000
 

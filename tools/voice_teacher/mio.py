@@ -2,10 +2,13 @@
 
 import itertools
 import json
+import os
 from pathlib import Path
 
 import numpy as np
 
+# transformers would otherwise fetch extra program code (kernels-community) from Hugging Face and run it on its own.
+os.environ["USE_HUB_KERNELS"] = "NO"
 PUNCTUATION = ".,;:!?…—\"'“”‘’()।॥"
 CODES = 12800
 PER_SECOND = 25
@@ -99,7 +102,7 @@ class Voice:
         self.end = end_id(self.tokenizer)
         self.number = {token: number for number, token in enumerate(self.codes.tolist())}
 
-    def takes(self, text: str, count: int, seconds: float) -> list[tuple[np.ndarray, bool]]:
+    def takes(self, text: str, count: int, seconds: float, temperature: float = 0.8) -> list[tuple[np.ndarray, bool]]:
         """Speak the text `count` times. Each take comes with whether the model finished by itself."""
         from transformers import LogitsProcessor, LogitsProcessorList
 
@@ -114,7 +117,7 @@ class Voice:
         ids = torch.tensor([chat(self.tokenizer, text)] * count, device=self.device)
         with torch.inference_mode():
             out = self.writer.generate(
-                input_ids=ids, attention_mask=torch.ones_like(ids), do_sample=True, temperature=0.8, top_k=0, top_p=1.0,
+                input_ids=ids, attention_mask=torch.ones_like(ids), do_sample=True, temperature=temperature, top_k=0, top_p=1.0,
                 max_new_tokens=int(seconds * PER_SECOND), eos_token_id=self.end, pad_token_id=self.end,
                 logits_processor=LogitsProcessorList([OnlySound()]),
             )[:, ids.shape[1] :]  # fmt: skip

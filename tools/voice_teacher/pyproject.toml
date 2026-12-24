@@ -14,6 +14,7 @@ dependencies = [
     "numpy>=2",
     "soundfile>=0.13",
     "sentencepiece",
+    "pyarrow",
 ]
 
 [tool.uv]

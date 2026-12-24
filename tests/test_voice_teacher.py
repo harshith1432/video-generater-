@@ -1,5 +1,6 @@
 """The parts of our voice model's tools that need no graphics card and no model files."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -8,10 +9,17 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "tools/voice_teacher"))
 import align
+import compare
+import listen
+import many
 import mio
 import recordings
+import speak
+import talking
 import train
+import tryout
 import videos
+import voices
 import words
 
 DELIVERIES = {"story", "explain", "stress", "question", "wonder", "excited", "thinking", "serious", "calm", "recap"}
@@ -99,8 +107,8 @@ def test_training_continues_with_the_newest_finished_save(tmp_path):
             (folder / "done").touch()
     assert train.newest(tmp_path).name == "step_00050"
     assert train.order_of(10, 3) == train.order_of(10, 5)[:30]
-    rows = [{"id": n} for n in range(24)]
-    learn, check = train.split(rows)
+    rows = [{"id": str(n)} for n in range(24)]
+    learn, check = train.split(rows, tmp_path)
     assert len(check) == 2 and not {r["id"] for r in learn} & {r["id"] for r in check}
 
 
@@ -214,14 +222,15 @@ def test_a_short_word_from_someone_else_is_noticed():
 
 def test_the_listening_page_has_the_doubtful_pieces_and_near_misses():
     base = {"lang": "en", "file": "<a>.mp4", "text": "hello & more", "start": 0, "end": 5}
-    rows = [base | {"id": f"g{n}", "like": 0.95, "weakest": 0.8 + n / 1000, "reason": ""} for n in range(40)]
-    rows += [base | {"id": f"b{n}", "like": n / 20, "weakest": 0.1, "reason": "another voice"} for n in range(12)]
-    rows.append(base | {"id": "m", "like": 0.0, "weakest": 0.0, "reason": "music or noise"})
+    rows = [base | {"id": f"g{n}", "like": 0.95, "weakest": 0.8 + n / 1000, "behind": 60 - n, "reason": ""} for n in range(40)]
+    rows += [base | {"id": f"b{n}", "like": n / 20, "weakest": 0.1, "behind": 30, "reason": "another voice"} for n in range(12)]
+    rows.append(base | {"id": "m", "like": 0.0, "weakest": 0.0, "behind": 9, "reason": "music or noise"})
     chosen = [row["id"] for row in videos.to_hear(rows)]
     assert chosen[:10] == [f"g{n}" for n in range(10)] and chosen[-8:] == [f"b{n}" for n in range(11, 3, -1)]
-    assert len(chosen) == 24 and "m" not in chosen
+    assert chosen[10:18] == [f"g{n}" for n in range(39, 31, -1)]  # the loudest background
+    assert len(chosen) == len(set(chosen)) and "m" not in chosen
     text = videos.page(videos.to_hear(rows), dict.fromkeys(chosen, b"sound"))
-    assert text.count("<audio") == 24 and "&lt;a&gt;.mp4" in text
+    assert text.count("<audio") == len(chosen) and "&lt;a&gt;.mp4" in text
 
 
 def test_long_lines_can_be_aligned():
@@ -248,9 +257,192 @@ def test_words_are_used_only_when_two_models_agree():
     rough = "this is my vice so basicully i'm giving this vice"
     good = "This is my voice, so basically I'm giving this voice."
     assert words.agreement(rough, good) > 0.8
-    assert words.agreement("ಸೋ ನಾನಿವಾಗ ನಂದು", "सो नानिवाग नंदु") == 0  # the same sounds in other letters
+    assert words.agreement("ಸೋ ನಾನಿವಾಗ ನಂದು", "सो नानिवाग नंदु") > 0.9  # the same sounds in other letters
+    assert words.agreement(good, "ಸೋ ನಾನಿವಾಗ") == 0
     assert words.text_of([{"text": " one\n two "}]) == "one two"
     rows = [{"id": name, "text": rough, "lang": "kn"} for name in "abcd"]
     heard = {"a": {"text": good, "agree": 0.9}, "b": {"text": "no", "agree": 0.1}, "c": {"text": good, "agree": 0.9}}
+    heard = {name: found | {"langs": ["en"]} for name, found in heard.items()}
     found = videos.chosen_words(rows, heard, {"c": "", "b": "ಸರಿ"})
     assert [(row["id"], row["text"], row["lang"]) for row in found] == [("a", good, "en"), ("b", "ಸರಿ", "kn")]
+
+
+def test_the_language_needs_both_models():
+    assert words.language(1.0, "hi") == "kn"  # Kannada speech in Hindi letters
+    assert [words.language(0.45, letters) for letters in ("en", "hi", "kn", None)] == ["en", "hi", "?", "?"]
+    assert words.language(0.7, "hi") == "?"
+    assert [len(part) / RATE for part in words.stretches(np.zeros(9 * RATE), RATE)] == [4, 4, 4, 4]
+    assert [len(part) / RATE for part in words.stretches(np.zeros(3 * RATE), RATE)] == [3]
+
+
+def test_english_may_have_a_few_odd_stretches():
+    assert [
+        words.spoken(list_) for list_ in (["kn"] * 3, ["en", "en", "?", "en"], ["en"] * 5 + ["hi"], ["kn", "?", "en", "en"])
+    ] == ["kn", "en", "en", "en"]
+    assert [words.spoken(list_) for list_ in (["kn", "kn", "en"], ["hi", "hi", "kn"], ["en", "en", "kn", "kn"], ["?"], [])] == [
+        None
+    ] * 5
+    assert words.good({"text": "a", "agree": 0.7, "langs": ["en", "en"]})
+    assert not words.good({"text": "a", "agree": 0.7, "langs": ["en", "en", "?"]})
+    assert words.good({"text": "a", "agree": 0.5, "langs": ["kn", "kn"]}) and not words.good(
+        {"text": "a", "agree": 0.5, "langs": ["en"]}
+    )
+    assert words.joined("that s it I don t know I m here") == "that's it I don't know I'm here"
+
+
+def test_the_page_to_check_has_every_kind_of_doubt():
+    rows, done = [], {}
+    for n in range(60):
+        name = ("en", "kn")[n % 2]
+        rows.append({"id": f"p{n}", "weakest": 0.8 + (n * 7 % 60) / 1000, "behind": 20 + n, "text": "rough"})
+        done[f"p{n}"] = {"text": "</script> text", "agree": 0.4 if name == "kn" and n > 30 else 0.9, "langs": [name] * 3}
+    chosen = words.to_check(rows, done, ["p50", "gone"])
+    assert chosen[0]["id"] == "p50" and len({row["id"] for row in chosen}) == len(chosen) == 17
+    assert sum(done[row["id"]]["agree"] == 0.4 for row in chosen) == 5
+    text = words.check_page(chosen, {row["id"]: b"sound" for row in chosen})
+    assert text.count("</script>") == 1 and "Copy answers" in text
+    script = text.split("<script>")[1]
+    assert 'join("\\n")' in script and "\n" not in script.split('join("')[2].split('")')[0]
+
+
+def test_the_melody_of_a_voice_is_measured():
+    time = np.arange(2 * compare.RATE) / compare.RATE
+    flat = sum(0.1 / n * np.sin(2 * np.pi * 120 * n * time) for n in (1, 2, 3))
+    assert abs(np.median(compare.pitch_of(flat)) - 120) < 3
+    swing = np.cumsum(120 * 2 ** (np.sin(2 * np.pi * time) / 3)) / compare.RATE  # four semitones up and down
+    lively = sum(0.1 / n * np.sin(2 * np.pi * n * swing) for n in (1, 2, 3))
+    one, other = compare.way_of_speaking(flat, "ab cd"), compare.way_of_speaking(lively, "ab cd")
+    assert one["pitch"] < 0.5 and 6 < other["pitch"] < 9 and one["speed"] == 2
+
+
+def test_each_run_is_compared_at_its_best_and_last_save(tmp_path):
+    for step, check in ((25, 7.2), (50, 7.0), (75, 7.1)):
+        folder = tmp_path / f"runs/v1/step_{step:05d}"
+        folder.mkdir(parents=True)
+        (folder / "done").write_text(json.dumps({"check": check}))
+    assert list(compare.saves_to_try(tmp_path, ["v1"])) == ["untrained", "v1/step_00050", "v1/step_00075"]
+    assert list(listen.versions(tmp_path, "v1/step_00050")) == ["untrained", "v1/step_00050"]
+
+
+def test_the_blind_page_does_not_tell_which_voice_is_which():
+    takes = [{"letter": letter, "sound": "AAAA"} for letter in "AB"]
+    text = listen.listening_page("t", [{"id": "en_0", "text": "</script>", "takes": takes}])
+    assert text.count("</script>") == 1 and "untrained" not in text and "__" not in text and 'join("\\n")' in text
+
+
+def test_kept_lines_stay_kept_when_recordings_are_added(tmp_path):
+    old = [{"id": f"v{n}"} for n in range(30)]
+    learned, kept = train.split(old, tmp_path)
+    assert [row["id"] for row in kept] == ["v5", "v17", "v29"] and len(learned) == 27
+    more, held = train.split([{"id": f"a{n}"} for n in range(12)] + old, tmp_path)
+    assert [row["id"] for row in held] == ["a5", "v5", "v17", "v29"] and len(more) == 38
+
+
+def test_the_name_of_a_recording_tells_its_language():
+    assert words.told("Hindi_free.ogg") == "hi" and words.told("WhatsApp video.mp4") is None
+    assert words.told("hindi.mp4") is None and words.told("Setu hindi_x.mp4") is None
+
+
+def test_pauses_vary_and_follow_small_words():
+    read = tryout.spoken_words("Okay, *so* look. | And then || it *really floats* here.")
+    assert [word["text"] for word in read] == ["Okay,", "so", "look.", "And", "then", "it", "really", "floats", "here."]
+    assert [word["stress"] for word in read] == [False, True, False, False, False, False, True, True, False]
+    assert [word["pause_after"] for word in read] == [0, 0, 0.25, 0, 0.5, 0, 0, 0, 0]
+    many = [speak.natural_pauses(read, f"line {n}") for n in range(40)]
+    assert many[0] == speak.natural_pauses(read, "line 0") and len({line[4]["pause_after"] for line in many}) > 20
+    assert all(0.4 <= line[4]["pause_after"] <= 0.63 for line in many)
+    assert 8 < sum(line[3]["pause_after"] > 0 for line in many) < 32  # after "And", now and then
+    assert not any(line[place]["pause_after"] for line in many for place in (1, 5, 6, 7, 8))
+
+
+def test_a_high_and_a_low_clean_voice_are_chosen():
+    names = [f"kn/knf_{speaker:05d}_{line:011d}.wav" for speaker in range(3) for line in range(10 + 10 * speaker)]
+    assert list(voices.by_speaker([*names, "line_index.tsv"])) == ["knf_00001", "knf_00002"]
+    found = voices.two_voices([{"pitch": 180 + n, "behind": 60 - n, "speaker": n} for n in range(12)])
+    assert [one["speaker"] for one in found] == [5, 0]
+
+
+def test_the_page_of_the_new_voices_is_one_file():
+    takes = [{"id": "woman_1_en", "language": "English", "sound": "AAAA"}]
+    text = tryout.try_page("t", [{"title": "</script>", "takes": takes}])
+    assert text.count("</script>") == 1 and "__" not in text and 'join("\\n")' in text
+
+
+def test_pauses_are_found_between_the_words():
+    quiet = np.random.default_rng(1).normal(0, 0.002, int(0.5 * RATE))
+    voice = np.random.default_rng(2).normal(0, 0.2, 2 * RATE)
+    audio = np.concatenate([voice[: int(1.5 * RATE)], quiet, voice, quiet[: RATE // 10], voice])
+    (start, end), *more = talking.silences(audio, RATE)
+    assert abs(start - 1.5) < 0.05 and abs(end - 2.0) < 0.05 and not more
+    assert talking.around([(1.5, 2.0)], ["a", "so", "b"], [(0, 0.7), (0.8, 1.5), (2.0, 3.0)]) == [("so", "b")]
+
+
+def test_a_way_of_speaking_is_read_from_its_name():
+    assert compare.way_of("untrained at 1.2") == (1.2, "") and compare.way_of("v1/step_00025") == (0.8, "")
+    assert compare.way_of("untrained at 0.8 <happy>") == (0.8, "<happy>")
+
+
+def test_the_apps_voices_get_a_complete_order(tmp_path):
+    assert set(voices.MADE_UP) == {"woman_1", "woman_2", "man_1", "man_2"}
+    for voice, language in voices.MADE_UP.values():
+        order = voices.lines_to_say(tmp_path, voice, language, tmp_path)
+        assert order["voice"] == voice and len({line["wav"] for line in order["lines"]}) == 4
+        assert all({"text", "stress", "pause_after"} == set(word) for line in order["lines"] for word in line["words"])
+
+
+def test_files_are_spread_over_the_whole_set():
+    names = [name for _, name in many.files_of("kn")]
+    assert len(set(names)) == 24 and names[0].endswith("00000-of-00061.parquet") and names[-1].endswith("00060-of-00061.parquet")
+    assert len({name for _, name in many.files_of("hi")}) == 24 and len(many.files_of("en")) == 3
+
+
+def test_texts_keep_fillers_and_lose_marks():
+    assert (
+        many.clean(many.without_marks("{F Uh, } [ I, + I ] think {D you know, } that's it. /"))
+        == "Uh, I, I think you know, that's it."
+    )
+    assert many.clean("ಸೊ ಇದು ತುಂಬಾ ಚೆನ್ನಾಗಿದೆ.") == "ಸೊ ಇದು ತುಂಬಾ ಚೆನ್ನಾಗಿದೆ."
+    assert not many.clean("we paid 200 for all of it") and not many.clean("so [laughter] that was it then")
+
+
+def test_lively_clear_unscripted_clips_are_chosen():
+    row = {"text": "a b c d", "duration": 10.0, "scenario": "Extempore", "lang": "kn"}
+    rows = [row | {"id": f"r{n}", "lively": n / 1000, "speaker": f"s{n % 50}"} for n in range(1000)]
+    bad = [{"scenario": "Read"}, {"duration": 30.0}, {"text": ""}]
+    rows += [row | {"id": f"bad{n}", "lively": 0.7, "speaker": "x"} | change for n, change in enumerate(bad)]
+    chosen = many.choose(rows, 1.0)
+    assert sum(one["duration"] for one in chosen) == 3600 and not any(one["id"].startswith("bad") for one in chosen)
+    assert all(0.49 < one["lively"] < 0.98 for one in chosen)
+    alone = many.choose([one | {"speaker": "same"} for one in rows], 1.0)
+    assert sum(one["duration"] for one in alone) == 600
+
+
+def test_everyday_words_are_told_from_book_words():
+    assert many.everyday("ಸೊ ಇವಾಗ ನಾವು ಹೋಗ್ತೀವಿ ಅಲ್ವಾ", "kn") == 4 and many.everyday("ಅವರು ಪುಸ್ತಕವನ್ನು ಓದುತ್ತಾರೆ ಎಂದು", "kn") == -3
+    assert many.everyday("मतलब वो ऐसे नहीं करता", "hi") == 3 and many.everyday("यह पुस्तक तथा वह लेख", "hi") == -3
+    row = {"duration": 10.0, "scenario": "Extempore", "lang": "hi", "speaker": "a", "lively": 0.2}
+    rows = [row | {"id": str(n), "text": "वो मतलब ऐसे था" if n % 2 else "यह वह तथा था"} for n in range(20)]
+    assert all("मतलब" in one["text"] for one in many.choose(rows, 100 / 3600))
+    for language, lines in tryout.EVERYDAY.items():
+        assert sum(many.everyday(line.replace("*", ""), language) for _, line in lines) >= 5
+
+
+def test_a_blend_is_read():
+    assert voices.blend_of("woman_1=woman_2:0.4") == ("woman_1", "woman_2", 0.4)
+    with pytest.raises(SystemExit):
+        voices.blend_of("woman_1=woman_2")
+
+
+def test_only_finished_sentences_get_a_full_stop():
+    assert many.ending("ನೀರು ಬೇಗ ಆರುತ್ತೆ", "kn") == "." and many.ending("ಒಂದು ರೀತಿಯ ಸುಲಿಗೆಯೇ ಆಗಿದೆ ಅಂದರೆ", "kn") == ","
+    assert many.ending("बहुत अच्छा लग रहा है", "hi") == "." and many.ending("अगर जो ऑर्डर करना है तो", "hi") == ","
+    assert many.ending("so this is it", "en") == "."
+
+
+def test_a_calmer_everyday_clip_comes_before_a_lively_formal_one():
+    row = {"duration": 10.0, "scenario": "Extempore", "lang": "kn"}
+    texts = ["ಸೊ ಇವಾಗ ಹೋಗ್ತೀವಿ ಅಲ್ವಾ", "ಅವರು ಪುಸ್ತಕವನ್ನು ಓದುತ್ತಾರೆ ಎಂದು", "ನಮ್ಮ ಊರು ತುಂಬಾ ಚೆನ್ನಾಗಿದೆ"]
+    rows = [row | {"id": str(n), "speaker": str(n), "text": texts[n % 3], "lively": n / 60} for n in range(60)]
+    chosen = many.choose(rows, 1.0)
+    kinds = [texts.index(one["text"]) for one in chosen]
+    assert 1 not in kinds and kinds == sorted(kinds) and min(one["lively"] for one in chosen if one["text"] == texts[0]) < 0.4
