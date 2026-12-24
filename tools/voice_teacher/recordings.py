@@ -159,7 +159,9 @@ def data(o) -> None:
                 codes = codec.encode(
                     torch.from_numpy(piece.astype(np.float32)).to(device), return_global=False
                 ).content_token_indices
-                rows.append({"id": name, "lang": language, "text": prompt(line, delivery, True), "codes": codes.tolist()})
+                rows.append(
+                    {"id": name, "lang": language, "text": prompt(line, delivery, frozenset([delivery])), "codes": codes.tolist()}
+                )
                 pieces.append(piece)
                 seconds += len(piece) / rate
     if not rows:

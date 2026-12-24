@@ -95,7 +95,7 @@ def main() -> None:
             for index, (delivery, line) in enumerate(lines):
                 words = marked_words(line)
                 best = None
-                for audio, finished in voice.takes(prompt(words, delivery, bool(adapter)), 4, 20):
+                for audio, finished in voice.takes(prompt(words, delivery, voice.learned), 4, 20):
                     try:
                         times, sure = voice.aligner.words(audio, voice.rate, [word["text"] for word in words])
                     except ValueError:

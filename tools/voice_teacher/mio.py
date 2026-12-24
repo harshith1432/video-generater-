@@ -9,7 +9,7 @@ import numpy as np
 PUNCTUATION = ".,;:!?…—\"'“”‘’()।॥"
 CODES = 12800
 PER_SECOND = 25
-# The feelings the untrained model knows. After training on our recordings, every delivery has its own tag.
+# The feelings the untrained model knows. Training on the recorded lines adds a tag for each way of speaking.
 KNOWN = {"excited": "<happy>", "wonder": "<surprise>"}
 
 
@@ -22,8 +22,11 @@ def split_word(text: str) -> tuple[str, str, str]:
     return text[:start], core, text[start + len(core) :]
 
 
-def prompt(words: list[dict], delivery: str, trained: bool) -> str:
-    """The line as the model reads it: *stress* on words, a comma where a pause comes, the feeling at the end."""
+def prompt(words: list[dict], delivery: str, learned: frozenset[str] = frozenset()) -> str:
+    """The line as the model reads it: *stress* on words, a comma where a pause comes, the feeling at the end.
+
+    `learned` holds the deliveries this version was trained on.
+    """
     parts = []
     for word in words:
         before, core, after = split_word(word["text"])
@@ -31,7 +34,7 @@ def prompt(words: list[dict], delivery: str, trained: bool) -> str:
         if word.get("pause_after") and shown[-1] not in ".,;:!?…।":
             shown += ","
         parts.append(shown)
-    tag = f"<{delivery}>" if trained else KNOWN.get(delivery, "")
+    tag = f"<{delivery}>" if delivery in learned else KNOWN.get(delivery, "")
     return " ".join(parts) + (f" {tag}" if tag else "")
 
 
@@ -85,6 +88,8 @@ class Voice:
         home = model_dir / "voices" / name
         own = home / "adapter"
         self.adapter = adapter or (own if (own / "adapter_config.json").exists() and trained is not False else None)
+        tags = self.adapter / "tags.json" if self.adapter else None
+        self.learned = frozenset(json.loads(tags.read_text(encoding="utf-8"))) if tags and tags.exists() else frozenset()
         self.tokenizer, self.writer = load_writer(model_dir / "indic-mio", self.adapter, self.device)
         self.codec = load_codec(model_dir / "codec", self.device)
         self.aligner = Aligner(model_dir / "aligner", self.device)

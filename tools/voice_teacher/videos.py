@@ -1,0 +1,298 @@
+"""Takes one speaker's clean speech out of their own videos.
+
+python videos.py FOLDER --sample teacher_sample.ogg --name teacher            finds the speech and reports the minutes
+python videos.py FOLDER --sample teacher_sample.ogg --name teacher --codes    also makes the training rows
+
+FOLDER can hold videos, sound files and the zip files of Google Takeout. A
+piece is kept when it is the voice of the sample, when nothing plays behind
+it, and when every word was heard clearly. Each finished video is kept, so the
+same command continues after a stop. `--cpu` leaves the graphics card free.
+"""
+
+import argparse
+import hashlib
+import itertools
+import json
+import re
+import shutil
+import sys
+import zipfile
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE))
+MEDIA = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".3gp", ".m4a", ".mp3", ".wav", ".ogg", ".opus", ".flac", ".aac"}
+SHORTEST, LONGEST = 2.5, 14.0  # seconds of one piece
+QUIET_BEHIND = 25.0  # dB between the voice and what is left when it pauses; music or a fan makes this small
+SAME_VOICE = 0.86  # likeness to the sample, from 0 to 1, as the model's makers advise
+SURE = -0.6  # mean score of the recognised letters
+
+
+def unpack(folder: Path) -> list[Path]:
+    """All videos in the folder, also the ones inside zip files."""
+    for archive in sorted(folder.glob("*.zip")):
+        with zipfile.ZipFile(archive) as pack:
+            for member in pack.infolist():
+                name = Path(member.filename.replace("\\", "/")).name  # never a path from the zip file
+                if Path(name).suffix.lower() not in MEDIA:
+                    continue
+                target = folder / "unpacked" / name
+                if target.exists() and target.stat().st_size == member.file_size:
+                    continue
+                target.parent.mkdir(exist_ok=True)
+                with pack.open(member) as source, target.open("wb") as out:
+                    shutil.copyfileobj(source, out)
+    return sorted(file for file in folder.rglob("*") if file.suffix.lower() in MEDIA)
+
+
+def loudness(audio: np.ndarray, rate: int) -> np.ndarray:
+    """Level of every hundredth of a second, in dB."""
+    step = rate // 100
+    parts = audio[: len(audio) // step * step].reshape(-1, step)
+    return 10 * np.log10(np.mean(parts**2, axis=1) + 1e-10)
+
+
+def pieces(audio: np.ndarray, rate: int) -> list[tuple[float, float]]:
+    """Stretches of sound between pauses, joined or cut to a useful length. Times are in seconds."""
+    level = loudness(audio, rate)
+    if not len(level):
+        return []
+    loud = level > np.percentile(level, 95) - 30
+    runs, start = [], None
+    for index, on in enumerate([*loud, False]):
+        if on and start is None:
+            start = index
+        elif not on and start is not None:
+            runs.append([start / 100, index / 100])
+            start = None
+    joined: list[list[float]] = []
+    for run in runs:
+        if joined and run[0] - joined[-1][1] < 0.6 and run[1] - joined[-1][0] <= LONGEST:
+            joined[-1][1] = run[1]
+        else:
+            joined.append(run)
+    out = []
+    for begin, end in joined:
+        while end - begin > LONGEST:  # nobody pauses here: cut at the quietest moment
+            low, high = int((begin + LONGEST * 0.6) * 100), int((begin + LONGEST) * 100)
+            cut = (low + int(np.argmin(np.convolve(level[low:high], np.ones(10) / 10, mode="same")))) / 100
+            out.append((begin, cut))
+            begin = cut
+        out.append((begin, end))
+    return [(begin, end) for begin, end in out if end - begin >= SHORTEST]
+
+
+def behind(audio: np.ndarray, rate: int) -> float:
+    """How far the background is below the voice, in dB. The quiet moments between words show it."""
+    level = loudness(audio, rate)
+    return float(np.percentile(level, 90) - np.percentile(level, 5))
+
+
+def language_of(text: str) -> str | None:
+    """English, Hindi or Kannada, from the letters."""
+    found = Counter()
+    for char in text:
+        if "\u0c80" <= char <= "\u0cff":
+            found["kn"] += 1
+        elif "\u0900" <= char <= "\u097f":
+            found["hi"] += 1
+        elif char.isascii() and char.isalpha():
+            found["en"] += 1
+    return found.most_common(1)[0][0] if found else None
+
+
+def greedy(scores: np.ndarray, blank: int, names: dict[int, str]) -> tuple[str, float]:
+    """What was said, letter by letter, and how sure the listener was."""
+    best = scores.argmax(axis=1)
+    kept = [index for index in range(len(best)) if best[index] != blank and (index == 0 or best[index] != best[index - 1])]
+    if not kept:
+        return "", -9.0
+    text = "".join(names[int(best[index])] for index in kept).replace("|", " ")
+    return re.sub(r"\s+", " ", text).strip(), float(np.mean([scores[index, best[index]] for index in kept]))
+
+
+def stressed(audio: np.ndarray, rate: int, words: list[str], times: list[tuple[float, float]]) -> list[bool]:
+    """Words that are clearly louder and longer than the others around them. At most one word in five."""
+    if len(words) < 4:
+        return [False] * len(words)
+    loud, slow = [], []
+    for word, (start, end) in zip(words, times):
+        part = audio[int(start * rate) : max(int(start * rate) + 1, int(end * rate))]
+        loud.append(10 * np.log10(np.mean(part**2) + 1e-10))
+        slow.append((end - start) / (len(word) + 2))  # short words are always slow for their letters
+
+    def compare(values):
+        values = np.array(values)
+        return (values - values.mean()) / max(values.std(), 1e-6)
+
+    score = compare(loud) + compare(slow)
+    chosen = [index for index in np.argsort(-score)[: max(1, len(words) // 5)] if score[index] > 1.8]
+    return [index in chosen for index in range(len(words))]
+
+
+class Ear:
+    """Tells whether a piece is the voice of the sample."""
+
+    def __init__(self, folder: Path, device: str):
+        import torch
+        from transformers import AutoFeatureExtractor, WavLMForXVector
+
+        self.torch, self.device = torch, device
+        self.prepare = AutoFeatureExtractor.from_pretrained(folder)
+        self.model = WavLMForXVector.from_pretrained(folder).to(device).eval()
+
+    def print_of(self, audio: np.ndarray) -> np.ndarray:
+        """The voice print of a piece at 16 kHz."""
+        values = self.prepare(audio.astype(np.float32), sampling_rate=16000, return_tensors="pt").to(self.device)
+        with self.torch.inference_mode():
+            found = self.model(**values).embeddings[0].float().cpu().numpy()
+        return found / np.linalg.norm(found)
+
+
+def likeness(ear, audio: np.ndarray, wanted: np.ndarray) -> float:
+    """The worse half counts, so that two people in one piece are noticed."""
+    half = len(audio) // 2
+    parts = [audio[:half], audio[half:]] if len(audio) > 6 * 16000 else [audio]
+    return min(float(ear.print_of(part) @ wanted) for part in parts)
+
+
+def judge(row: dict) -> str:
+    """Why a piece is not used. Empty when it is good."""
+    if row["behind"] < QUIET_BEHIND:
+        return "music or noise"
+    if row["like"] < SAME_VOICE:
+        return "another voice"
+    if row["sure"] < SURE or len(row["text"].split()) < 3:
+        return "words not clear"
+    return ""
+
+
+def report(rows: list[dict]) -> str:
+    """Minutes per language and per reason."""
+    good, bad = Counter(), Counter()
+    for row in rows:
+        (bad if row["reason"] else good)[row["reason"] or row["lang"]] += row["end"] - row["start"]
+    lines = [f"Good speech: {sum(good.values()) / 60:.1f} minutes in {sum(not r['reason'] for r in rows)} pieces"]
+    lines += [f"  {name}: {seconds / 60:.1f} minutes" for name, seconds in good.most_common()]
+    lines += [f"Left out, {name}: {seconds / 60:.1f} minutes" for name, seconds in bad.most_common()]
+    return "\n".join(lines)
+
+
+def main() -> None:
+    import soundfile as sf
+    import torch
+    from align import Aligner
+    from recordings import chunks, load
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("folder", type=Path)
+    ap.add_argument("--sample", type=Path, required=True)
+    ap.add_argument("--name", default="teacher")
+    ap.add_argument("--models", type=Path, default=HERE.parent.parent / "data" / "voices" / "teacher")
+    ap.add_argument("--codes", action="store_true")
+    ap.add_argument("--cpu", action="store_true")
+    o = ap.parse_args()
+    device = "cuda" if torch.cuda.is_available() and not o.cpu else "cpu"
+    ear, aligner = Ear(o.models / "ear", device), Aligner(o.models / "aligner", device)
+    names = {number: letter if len(letter) == 1 else "" for letter, number in aligner.letters.items()}  # no <unk> and so on
+    home = o.models / "voices" / o.name
+    work, clips = home / "videos", home / "video_clips"
+    work.mkdir(parents=True, exist_ok=True)
+    clips.mkdir(parents=True, exist_ok=True)
+
+    prints = [ear.print_of(part) for part in chunks(load(o.sample, 16000), 16000, 8.0)]
+    wanted = np.mean(prints, axis=0)
+    wanted /= np.linalg.norm(wanted)
+    print("The sample is like itself:", " ".join(f"{float(p @ wanted):.2f}" for p in prints), flush=True)
+
+    files, rows = unpack(o.folder), []
+    for number, file in enumerate(files, 1):
+        key = hashlib.sha256(f"{file.name}{file.stat().st_size}".encode()).hexdigest()[:10]
+        kept = work / f"{key}.json"
+        if not kept.exists():
+            found = []
+            try:
+                audio = load(file, 16000)
+            except SystemExit as problem:
+                print(problem, flush=True)
+                audio = np.zeros(0)
+            for index, (start, end) in enumerate(pieces(audio, 16000)):
+                part = audio[int(start * 16000) : int(end * 16000)]
+                row = {
+                    "id": f"{key}_{index:04d}",
+                    "file": file.name,
+                    "start": start,
+                    "end": end,
+                    "behind": round(behind(part, 16000), 1),
+                }
+                row |= {"like": 0.0, "text": "", "sure": -9.0, "lang": None}
+                if row["behind"] >= QUIET_BEHIND:
+                    row["like"] = round(likeness(ear, part, wanted), 3)
+                if row["like"] >= SAME_VOICE:
+                    row["text"], sure = greedy(aligner.scores(part, 16000), aligner.blank, names)
+                    row |= {"sure": round(sure, 2), "lang": language_of(row["text"])}
+                found.append(row)
+            half = kept.with_suffix(".part")
+            half.write_text(json.dumps(found, ensure_ascii=False), encoding="utf-8")
+            half.replace(kept)
+        rows += json.loads(kept.read_text(encoding="utf-8"))
+        print(f"{number} of {len(files)}: {file.name}", flush=True)
+    for row in rows:
+        row["reason"] = judge(row)
+    (home / "video_pieces.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
+    good = [row for row in rows if not row["reason"]]
+
+    paths = {file.name: file for file in files}
+    for name in sorted({row["file"] for row in good}):
+        audio = load(paths[name], 24000)
+        for row in good:
+            if row["file"] == name:
+                start = max(0, int((row["start"] - 0.1) * 24000))
+                sf.write(clips / f"{row['id']}.wav", audio[start : int((row["end"] + 0.1) * 24000)], 24000)
+    print(report(rows), flush=True)
+    if o.codes:
+        make_rows(o, home, clips, good, aligner, device)
+
+
+def make_rows(o, home: Path, clips: Path, good: list[dict], aligner, device: str) -> None:
+    """The training rows: the words with their stress, and the sound codes. Corrected words in corrections.json win."""
+    import soundfile as sf
+    import torch
+    from mio import load_codec, prompt
+
+    codec = load_codec(o.models / "codec", device)
+    fixed = home / "corrections.json"
+    corrected = json.loads(fixed.read_text(encoding="utf-8")) if fixed.exists() else {}
+    rows = []
+    for row in good:
+        text = corrected.get(row["id"], row["text"])
+        if not text:  # an empty correction means: do not use this piece
+            continue
+        audio, rate = sf.read(clips / f"{row['id']}.wav")
+        words = text.split()
+        try:
+            times, _ = aligner.words(audio, rate, words)
+        except ValueError:
+            continue
+        marks = stressed(audio, rate, words, times)
+        gaps = [after[0] - before[1] for before, after in itertools.pairwise(times)] + [0.0]
+        said = [{"text": w, "stress": mark, "pause_after": gap if gap > 0.25 else 0} for w, mark, gap in zip(words, marks, gaps)]
+        said[-1]["text"] += "."
+        line = prompt(said, "")
+        sound = torch.from_numpy(audio.astype(np.float32)).to(device)
+        if codec.config.sample_rate != rate:
+            import torchaudio.functional as F
+
+            sound = F.resample(sound, rate, codec.config.sample_rate)
+        codes = codec.encode(sound, return_global=False).content_token_indices.tolist()
+        rows.append({"id": row["id"], "lang": row["lang"], "text": line, "codes": codes})
+    target = home / "video_data.jsonl"
+    target.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
+    print(f"{len(rows)} training rows in {target}")
+
+
+if __name__ == "__main__":
+    main()
