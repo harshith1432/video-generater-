@@ -65,15 +65,18 @@ def way_of_speaking(audio: np.ndarray, text: str) -> dict[str, float]:
     }
 
 
-def saves_to_try(home: Path, runs: list[str]) -> dict[str, Path | None]:
-    """The untrained model, and from every run the save with the best check and the last one."""
+def saves_to_try(home: Path, runs: list[str], count: int = 0) -> dict[str, Path | None]:
+    """The untrained model, and from every run the save with the best check, the last one and `count` others between."""
     found: dict[str, Path | None] = {"untrained": None}
     for run in runs:
         saves = sorted(folder.parent for folder in (home / "runs" / run).glob("step_*/done"))
         if not saves:
             raise SystemExit(f"The run {run} has no finished save")
         best = min(saves, key=lambda folder: json.loads((folder / "done").read_text(encoding="utf-8"))["check"])
-        found |= {f"{run}/{folder.name}": folder for folder in (best, saves[-1])}
+        found |= {
+            f"{run}/{folder.name}": folder
+            for folder in sorted({best, saves[-1], *saves[:: max(1, len(saves) // count)]} if count else {best, saves[-1]})
+        }
     return found
 
 
@@ -100,6 +103,8 @@ def main() -> None:
     ap.add_argument("--name", default="teacher")
     ap.add_argument("--runs", nargs="+", default=[])
     ap.add_argument("--ways", nargs="+", default=[], help="temperatures, each with a feeling after it if wanted")
+    ap.add_argument("--saves", type=int, default=0, help="also about this many saves from the whole of each run")
+    ap.add_argument("--voice", help="speak in this voice, and compare the voice prints with it")
     ap.add_argument("--models", type=Path, default=HERE.parent.parent / "data" / "voices" / "teacher")
     o = ap.parse_args()
 
@@ -116,7 +121,9 @@ def main() -> None:
     lines = [(row["id"], row["lang"], row["text"], None) for row in kept]
     lines += [(f"{lang}_{n}", lang, line, way) for lang, group in LINES.items() for n, (way, line) in enumerate(group)]
 
-    out = home / "compare" / f"{len(kept)}_kept"  # more recordings bring more kept lines, and then all are measured again
+    out = (
+        home / "compare" / f"{len(kept)}_kept{'_' + o.voice if o.voice else ''}"
+    )  # more recordings bring more kept lines, and then all are measured again
     out.mkdir(parents=True, exist_ok=True)
 
     ear = Ear(o.models / "ear", device)
@@ -128,6 +135,10 @@ def main() -> None:
     for row in learned:
         if (home / "video_clips" / f"{row['id']}.wav").exists():
             prints.setdefault(row["lang"], []).append(ear.print_of(own(row)))
+    if o.voice:
+        prints = {
+            "made": [ear.print_of(load(file, RATE)) for file in sorted((o.models / "voices" / o.voice / "made").glob("*.wav"))]
+        }
     prints["all"] = [one for group in prints.values() for one in group]
     middle = {lang: np.mean(group, axis=0) / np.linalg.norm(np.mean(group, axis=0)) for lang, group in prints.items()}
 
@@ -147,12 +158,12 @@ def main() -> None:
             if clip.exists():
                 done["real"].append(measure(own(row), row["lang"], said(row["text"])) | {"file": str(clip), "ended": 1.0})
         save(target, done)
-    versions = saves_to_try(home, o.runs) | {f"untrained at {way}": None for way in o.ways}
+    versions = saves_to_try(home, o.runs, o.saves) | {f"untrained at {way}": None for way in o.ways}
     for version, adapter in versions.items():
         if version in done:
             continue
         torch.manual_seed(0)
-        voice = Voice(o.models, o.name, adapter, trained=bool(adapter))
+        voice = Voice(o.models, o.voice or o.name, adapter, trained=bool(adapter))
         temperature, feeling = way_of(version)
         folder = out / re.sub(r"[^\w.]+", "_", version)
         folder.mkdir(exist_ok=True)

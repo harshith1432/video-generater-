@@ -145,6 +145,20 @@ def stressed(audio: np.ndarray, rate: int, words: list[str], times: list[tuple[f
     return [index in chosen for index in range(len(words))]
 
 
+def teaching_text(aligner, audio: np.ndarray, rate: int, text: str) -> tuple[str, float]:
+    """The text as the model reads it, with the stress and the pauses that are in the sound, and how surely it was heard."""
+    from mio import prompt
+
+    words = text.split()
+    times, sure = aligner.words(audio, rate, words)
+    marks = stressed(audio, rate, words, times)
+    gaps = [after[0] - before[1] for before, after in itertools.pairwise(times)] + [0.0]
+    said = [{"text": w, "stress": mark, "pause_after": gap if gap > 0.25 else 0} for w, mark, gap in zip(words, marks, gaps)]
+    if said[-1]["text"][-1].isalnum() or unicodedata.category(said[-1]["text"][-1]) in ("Mn", "Mc"):
+        said[-1]["text"] += "."
+    return prompt(said, ""), float(np.nanmean(sure)) if np.isfinite(sure).any() else -9.0
+
+
 def chosen_words(good: list[dict], heard: dict, corrected: dict) -> list[dict]:
     """Rows with the text to teach. A person's correction wins, and an empty one means: do not use this piece."""
     from words import good as both_agree
@@ -382,7 +396,7 @@ def make_rows(o, home: Path, clips: Path, good: list[dict], aligner, device: str
     """The training rows: the words with their stress, and the sound codes. The words come from words.json and corrections.json."""
     import soundfile as sf
     import torch
-    from mio import load_codec, prompt
+    from mio import load_codec
 
     heard = home / "words.json"
     if not heard.exists():
@@ -393,17 +407,10 @@ def make_rows(o, home: Path, clips: Path, good: list[dict], aligner, device: str
     rows = []
     for row in chosen_words(good, json.loads(heard.read_text(encoding="utf-8")), corrected):
         audio, rate = sf.read(clips / f"{row['id']}.wav")
-        words = row["text"].split()
         try:
-            times, _ = aligner.words(audio, rate, words)
+            line, _ = teaching_text(aligner, audio, rate, row["text"])
         except ValueError:
             continue
-        marks = stressed(audio, rate, words, times)
-        gaps = [after[0] - before[1] for before, after in itertools.pairwise(times)] + [0.0]
-        said = [{"text": w, "stress": mark, "pause_after": gap if gap > 0.25 else 0} for w, mark, gap in zip(words, marks, gaps)]
-        if said[-1]["text"][-1].isalnum() or unicodedata.category(said[-1]["text"][-1]) in ("Mn", "Mc"):
-            said[-1]["text"] += "."
-        line = prompt(said, "")
         sound = torch.from_numpy(audio.astype(np.float32)).to(device)
         if codec.config.sample_rate != rate:
             import torchaudio.functional as F
