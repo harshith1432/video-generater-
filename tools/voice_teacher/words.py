@@ -9,6 +9,7 @@ piece is used only when both heard nearly the same.
 """
 
 import argparse
+import base64
 import difflib
 import json
 import re
@@ -20,7 +21,7 @@ import numpy as np
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
-from videos import greedy, language_of, mp3, page
+from videos import greedy, language_of, mp3
 
 AGREE = 0.6  # how alike the two texts must be, from 0 to 1
 
@@ -55,6 +56,27 @@ def stretches(audio: np.ndarray, rate: int) -> list[np.ndarray]:
     return [audio[start : start + size] for start in [*range(0, len(audio) - size, step), max(0, len(audio) - size)]]
 
 
+def spoken(langs: list[str]) -> str | None:
+    """The language to write a piece down in, or nothing when it is mixed.
+
+    English may have a few odd stretches: English words in Indian letters never agree, so `good` can still catch a mistake.
+    """
+    if langs and len(set(langs)) == 1 and langs[0] != "?":
+        return langs[0]
+    english, others = langs.count("en"), sum(name in ("hi", "kn") for name in langs)
+    return "en" if english >= 2 and english >= 2 * others else None
+
+
+def good(found: dict) -> bool:
+    """Both models heard the same. A piece with odd stretches must agree better."""
+    return bool(found["text"]) and found["agree"] >= (AGREE if len(set(found["langs"])) == 1 else 0.8)
+
+
+def joined(text: str) -> str:
+    """The model writes "that s it" for "that's it"."""
+    return re.sub(r"\b([A-Za-z]+) (s|t|m|re|ve|ll|d)\b", r"\1'\2", text)
+
+
 def text_of(answer) -> str:
     """The model answers with a text, or with a record or list that holds it."""
     while not isinstance(answer, str):
@@ -78,6 +100,7 @@ def main() -> None:
     ap.add_argument("--name", default="teacher")
     ap.add_argument("--models", type=Path, default=HERE.parent.parent / "data" / "voices" / "teacher")
     ap.add_argument("--file", type=Path)
+    ap.add_argument("--also", nargs="*", default=[], help="pieces that must be on the page")
     ap.add_argument(
         "--lang", default="kn", choices=("en", "hi", "kn"), help="what is spoken in --file; its own guess is often wrong"
     )
@@ -105,7 +128,8 @@ def main() -> None:
     target = home / "words.json"
     done = json.loads(target.read_text(encoding="utf-8")) if target.exists() else {}
     for number, row in enumerate(rows, 1):
-        if "langs" in done.get(row["id"], {}):
+        before = done.get(row["id"], {})
+        if "langs" in before and (before["text"] or not spoken(before["langs"])):
             continue
         clip = home / "video_clips" / f"{row['id']}.wav"
         audio, rate = sf.read(clip)
@@ -121,38 +145,75 @@ def main() -> None:
                 scores = dict(model.identify(str(home / "stretch.wav"), topk=3, allowed_langs=("en", "hi", "kn")))
                 langs.append(language(scores.get("kn", 0.0), language_of(letters)))
         done[row["id"]] = {"text": "", "agree": 0.0, "langs": langs}
-        if len(set(langs)) == 1 and langs[0] != "?":  # a piece in two languages would get wrong words
-            text = text_of(model.transcribe(str(clip), lang=langs[0]))
+        if name := spoken(langs):  # a piece in two languages would get wrong words
+            text = joined(text_of(model.transcribe(str(clip), lang=name)))
             done[row["id"]] |= {"text": text, "agree": round(agreement(text, hear(audio)), 2)}
         if number % 20 == 0:
             save(target, done)
             print(f"{number} of {len(rows)}", flush=True)
     save(target, done)
 
-    mixed = [row for row in rows if len(set(done[row["id"]]["langs"])) != 1 or "?" in done[row["id"]]["langs"]]
-    used = [row for row in rows if done[row["id"]]["agree"] >= AGREE]
+    mixed = [row for row in rows if not spoken(done[row["id"]]["langs"])]
+    used = [row for row in rows if good(done[row["id"]])]
     print(
         f"Left out because the language changes or is not clear: {len(mixed)} of {len(rows)} pieces, {minutes(mixed):.1f} minutes"
     )
     print(f"Both heard the same: {len(used)} pieces, {minutes(used):.1f} minutes")
     for name in ("en", "hi", "kn"):
-        print(f"  {name}: {minutes([row for row in used if done[row['id']]['langs'][0] == name]):.1f} minutes")
-
-    chosen = to_check(rows, done)
+        print(f"  {name}: {minutes([row for row in used if spoken(done[row['id']]['langs']) == name]):.1f} minutes")
+    chosen = to_check(rows, done, o.also)
     sound = {row["id"]: mp3(home / "video_clips" / f"{row['id']}.wav", 0, 60) for row in chosen}
-    intro = "Listen and read along. Write down the numbers where the words or the language are wrong."
-    (home / "are_the_words_right.html").write_text(page(chosen, sound, "Are the words right?", intro), encoding="utf-8")
+    target = home / "check_your_voice.html"
+    target.write_text(check_page(chosen, sound), encoding="utf-8")
+    print(f"{len(chosen)} pieces for a person to check: {target}")
 
 
-def to_check(rows: list[dict], done: dict) -> list[dict]:
-    """For a person: in each language the three pieces the models agree on least and three others, then four left-out ones."""
-    out = []
-    for name in ("en", "hi", "kn"):
-        used = [row | {"text": done[row["id"]]["text"], "lang": name} for row in rows if set(done[row["id"]]["langs"]) == {name}]
-        used = sorted((row for row in used if done[row["id"]]["agree"] >= AGREE), key=lambda row: done[row["id"]]["agree"])
-        out += used[:3] + used[3:][:: max(1, len(used[3:]) // 3)][:3]
-    left = [row for row in rows if len(set(done[row["id"]]["langs"])) > 1][:4]
-    return out + [row | {"lang": " ".join(done[row["id"]]["langs"]), "reason": "the language changes"} for row in left]
+def to_check(rows: list[dict], done: dict, also: list[str]) -> list[dict]:
+    """About twenty pieces for a person: named ones, then doubtful voices, loud backgrounds, doubtful words and some English."""
+    known = {row["id"]: row | {"text": done[row["id"]]["text"], "lang": spoken(done[row["id"]]["langs"])} for row in rows}
+    used = [row for row in known.values() if good(done[row["id"]])]
+    unsure = [row for row in known.values() if row["text"] and row["lang"] == "kn" and not good(done[row["id"]])]
+    english = [row for row in used if row["lang"] == "en"]
+    out = {name: known[name] for name in also if name in known}
+    for group, count in (
+        (sorted(used, key=lambda row: row["weakest"]), 4),
+        (sorted(used, key=lambda row: row["behind"]), 5),
+        (sorted(unsure, key=lambda row: -done[row["id"]]["agree"])[:: max(1, len(unsure) // 5)], 5),
+        (sorted(english, key=lambda row: done[row["id"]]["agree"]), 2),
+    ):
+        out |= {row["id"]: row for row in [row for row in group if row["id"] not in out][:count]}
+    return list(out.values())
+
+
+CHECK_PAGE = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Check your voice pieces</title><style>
+body{font:18px/1.5 system-ui;max-width:720px;margin:auto;padding:16px;color:#1c2430;background:#fff}
+section{border-top:1px solid #aab;padding:12px 0}audio{width:100%}h2{margin:0}
+label{display:inline-block;margin:4px 14px 4px 0;padding:6px 0}textarea{width:100%;height:120px}
+button{font:inherit;padding:10px 18px}</style>
+<h1>Check your voice pieces</h1>
+<p>Listen to each piece and read along. Tick <b>Good</b>, or everything that is wrong. Small spelling differences are fine.</p>
+<main></main><p><button>Copy answers</button> <span role="status"></span></p>
+<textarea readonly aria-label="Your answers"></textarea>
+<script>const DATA=__DATA__,KINDS=["Good","Someone else speaks","Music or noise","Words are wrong"],KEY="voice-pieces";
+let seen={};try{seen=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+const main=document.querySelector("main"),area=document.querySelector("textarea"),note=document.querySelector("span");
+function write(){const rows=DATA.filter(d=>(seen[d.id]||[]).length);
+area.value=rows.map(d=>d.id+": "+seen[d.id].join(", ")).join("\n");note.textContent=rows.length+" of "+DATA.length+" done";
+try{localStorage.setItem(KEY,JSON.stringify(seen))}catch(e){}}
+DATA.forEach((d,i)=>{const box=document.createElement("section"),h=document.createElement("h2"),a=document.createElement("audio"),p=document.createElement("p");
+h.textContent=i+1;a.controls=true;a.preload="none";a.src="data:audio/mpeg;base64,"+d.sound;p.textContent=d.text||"(no text)";box.append(h,a,p);
+const ticks=KINDS.map(k=>{const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.value=k;
+c.checked=(seen[d.id]||[]).includes(k);l.append(c," "+k);box.append(l);return c});
+ticks.forEach(c=>c.addEventListener("change",()=>{if(c.checked)ticks.forEach(o=>{if(o!==c&&(c.value==="Good"||o.value==="Good"))o.checked=false});
+seen[d.id]=ticks.filter(o=>o.checked).map(o=>o.value);write()}));main.append(box)});
+document.querySelector("button").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(area.value);note.textContent="Copied"}
+catch(e){area.select();document.execCommand("copy");note.textContent="Copied. If not, copy the text below."}});write()</script></html>"""
+
+
+def check_page(rows: list[dict], sound: dict[str, bytes]) -> str:
+    data = [{"id": row["id"], "text": row["text"], "sound": base64.b64encode(sound[row["id"]]).decode()} for row in rows]
+    return CHECK_PAGE.replace("__DATA__", json.dumps(data, ensure_ascii=False).replace("<", "\\u003c"))
 
 
 def minutes(rows: list[dict]) -> float:

@@ -254,6 +254,7 @@ def test_words_are_used_only_when_two_models_agree():
     assert words.text_of([{"text": " one\n two "}]) == "one two"
     rows = [{"id": name, "text": rough, "lang": "kn"} for name in "abcd"]
     heard = {"a": {"text": good, "agree": 0.9}, "b": {"text": "no", "agree": 0.1}, "c": {"text": good, "agree": 0.9}}
+    heard = {name: found | {"langs": ["en"]} for name, found in heard.items()}
     found = videos.chosen_words(rows, heard, {"c": "", "b": "ಸರಿ"})
     assert [(row["id"], row["text"], row["lang"]) for row in found] == [("a", good, "en"), ("b", "ಸರಿ", "kn")]
 
@@ -266,24 +267,26 @@ def test_the_language_needs_both_models():
     assert [len(part) / RATE for part in words.stretches(np.zeros(3 * RATE), RATE)] == [3]
 
 
-def test_the_page_for_the_words_shows_every_language_and_left_out_pieces():
+def test_english_may_have_a_few_odd_stretches():
+    assert [
+        words.spoken(list_) for list_ in (["kn"] * 3, ["en", "en", "?", "en"], ["en"] * 5 + ["hi"], ["kn", "?", "en", "en"])
+    ] == ["kn", "en", "en", "en"]
+    assert [words.spoken(list_) for list_ in (["kn", "kn", "en"], ["hi", "hi", "kn"], ["en", "en", "kn", "kn"], ["?"], [])] == [
+        None
+    ] * 5
+    assert words.good({"text": "a", "agree": 0.7, "langs": ["en", "en"]})
+    assert not words.good({"text": "a", "agree": 0.7, "langs": ["en", "en", "?"]})
+    assert words.joined("that s it I don t know I m here") == "that's it I don't know I'm here"
+
+
+def test_the_page_to_check_has_every_kind_of_doubt():
     rows, done = [], {}
-    for name in ("en", "hi", "kn"):
-        for n in range(20):
-            rows.append(
-                {
-                    "id": f"{name}{n}",
-                    "file": "a.mp4",
-                    "start": 0,
-                    "end": 5,
-                    "like": 0.9,
-                    "behind": 30,
-                    "text": "rough",
-                    "reason": "",
-                }
-            )
-            done[f"{name}{n}"] = {"text": f"{name} words", "agree": 0.5 + n / 50, "langs": [name] * 3}
-    done["en19"]["langs"] = ["en", "kn"]
-    chosen = words.to_check(rows, done)
-    assert [row["lang"] for row in chosen] == ["en"] * 6 + ["hi"] * 6 + ["kn"] * 6 + ["en kn"]
-    assert chosen[0]["id"] == "en5" and chosen[0]["text"] == "en words" and chosen[-1]["reason"]
+    for n in range(60):
+        name = ("en", "kn")[n % 2]
+        rows.append({"id": f"p{n}", "weakest": 0.8 + (n * 7 % 60) / 1000, "behind": 20 + n, "text": "rough"})
+        done[f"p{n}"] = {"text": "</script> text", "agree": 0.5 if name == "kn" and n > 30 else 0.9, "langs": [name] * 3}
+    chosen = words.to_check(rows, done, ["p50", "gone"])
+    assert chosen[0]["id"] == "p50" and len({row["id"] for row in chosen}) == len(chosen) == 17
+    assert sum(done[row["id"]]["agree"] == 0.5 for row in chosen) == 5
+    text = words.check_page(chosen, {row["id"]: b"sound" for row in chosen})
+    assert text.count("</script>") == 1 and "Copy answers" in text
