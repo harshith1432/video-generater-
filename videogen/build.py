@@ -43,6 +43,9 @@ def _build(
 ) -> list[Result]:  # fmt: skip
     lesson = load_lesson(lesson_file)
     languages = languages or lesson.languages
+    if speaker == settings.BY_LESSON:
+        speaker = settings.lesson_voice(lesson.id)
+        report(f"Speaker: {settings.voice_name(speaker) if speaker else 'the built-in voice'}")
     unknown = [language for language in languages if language not in lesson.languages]
     if unknown:
         raise ValueError(f"This lesson has no text in: {', '.join(unknown)}")

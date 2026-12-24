@@ -19,14 +19,22 @@ def main() -> None:
     make_all.add_argument("source", type=Path)
     make_all.add_argument("--language", action="append", help="make only this language (can be repeated)")
     make_all.add_argument("--quality", choices=list(SIZES), default="full")
-    make_all.add_argument("--speaker", default="", help="a cloned voice, for example teacher; without it, the built-in voice")
+    make_all.add_argument(
+        "--speaker",
+        default="",
+        help="woman_1, man_1b or another voice on this PC; by-lesson gives each lesson its own; without it, the built-in voice",
+    )
     check = commands.add_parser("check", help="check a lesson plan")
     check.add_argument("lesson", type=Path)
     build = commands.add_parser("build", help="make the videos of a lesson")
     build.add_argument("lesson", type=Path)
     build.add_argument("--language", action="append", help="make only this language (can be repeated)")
     build.add_argument("--quality", choices=list(SIZES), default="full")
-    build.add_argument("--speaker", default="", help="a cloned voice, for example teacher; without it, the built-in voice")
+    build.add_argument(
+        "--speaker",
+        default="",
+        help="woman_1, man_1b or another voice on this PC; by-lesson gives each lesson its own; without it, the built-in voice",
+    )
     build.add_argument("--silent", action="store_true", help="no voice, with guessed timing, to look at the pictures")
     app = commands.add_parser("app", help="open the app in the browser")
     app.add_argument("--port", type=int, default=8090)

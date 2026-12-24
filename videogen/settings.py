@@ -1,5 +1,6 @@
 """Where the tools, voices and working files are on this PC."""
 
+import hashlib
 import os
 import shutil
 from dataclasses import dataclass
@@ -32,11 +33,24 @@ VOICES = {
     "kn": Voice("voice_piper", "kn_IN-google-medium", "kn", "piper"),
 }
 TEACHER_LANGUAGES = ("en", "hi", "kn")
+BY_LESSON = "by-lesson"
+LESSON_VOICES = ("woman_1", "man_1b")  # the two that were liked best in the listening test of 24 December 2026
+VOICE_NAMES = {"man_1b": "Man 1, calmer"}
 
 
 def cloned_voices() -> list[str]:
     """The voices made with tools/voice_teacher on this PC."""
     return sorted(file.parent.name for file in (home() / "voices" / "teacher" / "voices").glob("*/speaker.pt"))
+
+
+def lesson_voice(lesson: str) -> str:
+    """The voice of a lesson: lessons get different people, and one lesson always keeps the same one."""
+    here = [name for name in LESSON_VOICES if name in cloned_voices()]
+    return here[int(hashlib.sha256(lesson.encode()).hexdigest(), 16) % len(here)] if here else ""
+
+
+def voice_name(speaker: str) -> str:
+    return VOICE_NAMES.get(speaker) or speaker.replace("_", " ").capitalize()
 
 
 def voice_for(language: str, speaker: str = "") -> Voice:
