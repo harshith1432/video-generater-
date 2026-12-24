@@ -8,6 +8,7 @@ import random
 import sys
 from pathlib import Path
 
+import expression
 import numpy as np
 from mio import PUNCTUATION, Voice, judge, note, prompt
 
@@ -47,25 +48,42 @@ def natural_pauses(words: list[dict], line: str) -> list[dict]:
 
 
 class Speaker:
-    def __init__(self, model_dir: Path, voice: str, language: str, adapter: Path | None | str = "chosen"):
+    def __init__(
+        self, model_dir: Path, voice: str, language: str, adapter: Path | None | str = "chosen", expressive: bool = False
+    ):
         chosen = Voice(model_dir, voice) if adapter == "chosen" else Voice(model_dir, voice, adapter, trained=bool(adapter))
-        self.voice, self.language = chosen, language
+        self.voice, self.language, self.expressive = chosen, language, expressive
         self.rate = self.voice.rate
         self.doubts = model_dir / "voices" / voice / "doubtful_lines.jsonl"
+
+    def liveliness(self, audio: np.ndarray) -> float:
+        from compare import pitch_of
+
+        size = self.rate // 50
+        level = np.sqrt(np.mean(audio[: len(audio) // size * size].reshape(-1, size) ** 2, axis=1))
+        level = 20 * np.log10(level + 1e-6)
+        return expression.lively(pitch_of(audio, self.rate), level[level > level.max() - 35])
 
     def speak(self, line: dict) -> tuple[np.ndarray, list[dict]]:
         words = natural_pauses(line["words"], line["id"])
         text = prompt(words, line["delivery"], self.voice.learned)
+        if self.expressive:
+            feel = expression.FEELINGS.get(line["delivery"], {}).get("feel", "")
+            text = " ".join([prompt(words, ""), feel]).strip()
         letters = sum(len(word["text"]) for word in words)
         seconds = min(LONGEST, 4 + letters * 0.16)
         best = None
         for _ in range(3):
-            for audio, finished in self.voice.takes(text, TAKES, seconds):
+            for audio, finished in self.voice.takes(
+                text, TAKES * (2 if self.expressive else 1), seconds, temperature=0.95 if self.expressive else 0.8
+            ):
                 try:
                     times, sure = self.voice.aligner.words(audio, self.rate, [word["text"] for word in words])
                 except ValueError:  # much too short: words are missing
                     continue
                 score = judge(audio, self.rate, words, times, sure, finished)
+                if self.expressive and score >= GOOD:  # of the clear takes, the liveliest
+                    score += self.liveliness(audio)
                 if best is None or score > best[0]:
                     best = score, audio, times
             if best and best[0] >= GOOD:
@@ -75,6 +93,8 @@ class Speaker:
         score, audio, times = best
         if score < GOOD:
             note(self.doubts, line=line["id"], language=self.language, score=round(score, 2), text=text)
+        if self.expressive:
+            audio, times = expression.shape(audio, self.rate, words, times, line["delivery"])
         marks = [(int(start * self.rate), int(end * self.rate)) for start, end in times]
         return set_pauses(audio, words, marks, self.rate)
 
