@@ -431,3 +431,18 @@ def test_a_blend_is_read():
     assert voices.blend_of("woman_1=woman_2:0.4") == ("woman_1", "woman_2", 0.4)
     with pytest.raises(SystemExit):
         voices.blend_of("woman_1=woman_2")
+
+
+def test_only_finished_sentences_get_a_full_stop():
+    assert many.ending("ನೀರು ಬೇಗ ಆರುತ್ತೆ", "kn") == "." and many.ending("ಒಂದು ರೀತಿಯ ಸುಲಿಗೆಯೇ ಆಗಿದೆ ಅಂದರೆ", "kn") == ","
+    assert many.ending("बहुत अच्छा लग रहा है", "hi") == "." and many.ending("अगर जो ऑर्डर करना है तो", "hi") == ","
+    assert many.ending("so this is it", "en") == "."
+
+
+def test_a_calmer_everyday_clip_comes_before_a_lively_formal_one():
+    row = {"duration": 10.0, "scenario": "Extempore", "lang": "kn"}
+    texts = ["ಸೊ ಇವಾಗ ಹೋಗ್ತೀವಿ ಅಲ್ವಾ", "ಅವರು ಪುಸ್ತಕವನ್ನು ಓದುತ್ತಾರೆ ಎಂದು", "ನಮ್ಮ ಊರು ತುಂಬಾ ಚೆನ್ನಾಗಿದೆ"]
+    rows = [row | {"id": str(n), "speaker": str(n), "text": texts[n % 3], "lively": n / 60} for n in range(60)]
+    chosen = many.choose(rows, 1.0)
+    kinds = [texts.index(one["text"]) for one in chosen]
+    assert 1 not in kinds and kinds == sorted(kinds) and min(one["lively"] for one in chosen if one["text"] == texts[0]) < 0.4

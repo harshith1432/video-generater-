@@ -145,7 +145,7 @@ def stressed(audio: np.ndarray, rate: int, words: list[str], times: list[tuple[f
     return [index in chosen for index in range(len(words))]
 
 
-def teaching_text(aligner, audio: np.ndarray, rate: int, text: str) -> tuple[str, float]:
+def teaching_text(aligner, audio: np.ndarray, rate: int, text: str, end: str = ".") -> tuple[str, float]:
     """The text as the model reads it, with the stress and the pauses that are in the sound, and how surely it was heard."""
     from mio import prompt
 
@@ -155,7 +155,7 @@ def teaching_text(aligner, audio: np.ndarray, rate: int, text: str) -> tuple[str
     gaps = [after[0] - before[1] for before, after in itertools.pairwise(times)] + [0.0]
     said = [{"text": w, "stress": mark, "pause_after": gap if gap > 0.25 else 0} for w, mark, gap in zip(words, marks, gaps)]
     if said[-1]["text"][-1].isalnum() or unicodedata.category(said[-1]["text"][-1]) in ("Mn", "Mc"):
-        said[-1]["text"] += "."
+        said[-1]["text"] += end
     return prompt(said, ""), float(np.nanmean(sure)) if np.isfinite(sure).any() else -9.0
 
 
