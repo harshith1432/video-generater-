@@ -20,37 +20,11 @@ LONGEST = 40  # seconds for one line
 
 
 # Words that open a thought. In natural talk (2026-12-24, 31 minutes) people often stop for a moment after them.
-OPENERS = set(
-    [
-        "so",
-        "and",
-        "but",
-        "now",
-        "okay",
-        "see",
-        "right",
-        "well",
-        "सो",
-        "तो",
-        "और",
-        "फिर",
-        "मतलब",
-        "देखो",
-        "अच्छा",
-        "लेकिन",
-        "पर",
-        "यानी",
-        "ಸೊ",
-        "ಸೋ",
-        "ಈಗ",
-        "ಮತ್ತು",
-        "ಅಂದರೆ",
-        "ಅಂದ್ರೆ",
-        "ಆದರೆ",
-        "ಸರಿ",
-        "ನೋಡಿ",
-    ]
-)
+OPENERS = {
+    "so", "and", "but", "now", "okay", "see", "right", "well",
+    "सो", "तो", "और", "फिर", "मतलब", "देखो", "अच्छा", "लेकिन", "पर", "यानी",
+    "ಸೊ", "ಸೋ", "ಈಗ", "ಮತ್ತು", "ಅಂದರೆ", "ಅಂದ್ರೆ", "ಆದರೆ", "ಸರಿ", "ನೋಡಿ",
+}  # fmt: skip
 OPENING = 0.18  # seconds; the pauses in that talk were mostly 0.2 to 0.5
 
 
