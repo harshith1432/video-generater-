@@ -290,3 +290,5 @@ def test_the_page_to_check_has_every_kind_of_doubt():
     assert sum(done[row["id"]]["agree"] == 0.5 for row in chosen) == 5
     text = words.check_page(chosen, {row["id"]: b"sound" for row in chosen})
     assert text.count("</script>") == 1 and "Copy answers" in text
+    script = text.split("<script>")[1]
+    assert 'join("\\n")' in script and "\n" not in script.split('join("')[2].split('")')[0]
