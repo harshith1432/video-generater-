@@ -44,6 +44,7 @@ def stress_shift(natural: float, style: dict) -> float:
 
 SENTENCE_GAP = 0.35  # seconds of silence after a sentence that has no pause mark
 COMMA_GAP = 0.22  # the most silence after a comma
+RUN_ON = 0.12  # the most silence inside a sentence when the talk runs on: as long as the silence in a hard consonant
 QUIET_BEFORE, QUIET_AFTER = 0.06, 0.12  # silence kept at the ends of a line; videogen/timeline.py counts on these
 
 
@@ -70,19 +71,27 @@ def find_silence(quiet: np.ndarray, step: int, end: int, start: int, rate: int) 
     return best
 
 
-def wanted_gap(word: dict) -> tuple[float, bool] | None:
+def wanted_gap(word: dict, runs_on: bool = False) -> tuple[float, bool] | None:
     """The silence wanted after a word, and whether a shorter one must be made longer."""
     if word.get("pause_after", 0.0) > 0:
         return word["pause_after"], True
-    if word["text"][-1:] in ".?!\u0964":
+    last = word["text"].rstrip("\"'\u201d\u2019)")[-1:]
+    if last and last in ".?!\u0964":
         return SENTENCE_GAP, False
-    if word["text"][-1:] in ",;:":
+    if last and last in ",;:":
         return COMMA_GAP, False
+    if runs_on:
+        return RUN_ON, False
     return None
 
 
-def set_pauses(audio: np.ndarray, words: list[dict], marks: list[tuple[int, int]], rate: int) -> tuple[np.ndarray, list[dict]]:
-    """Give every pause its wanted length, counting the silence the voice already made. Marks are in samples."""
+def set_pauses(
+    audio: np.ndarray, words: list[dict], marks: list[tuple[int, int]], rate: int, runs_on: bool = False
+) -> tuple[np.ndarray, list[dict]]:
+    """Give every pause its wanted length, counting the silence the voice already made. Marks are in samples.
+
+    When the talk runs on, a stop the voice made inside a sentence is shortened too.
+    """
     audio = audio.copy()
     quiet, step = quiet_frames(audio, rate)
     fade = int(0.012 * rate)
@@ -90,7 +99,7 @@ def set_pauses(audio: np.ndarray, words: list[dict], marks: list[tuple[int, int]
     pieces, cursor, moved = [], 0, 0
     for index, word in enumerate(words):
         starts[index] += moved
-        wanted = wanted_gap(word) if index < len(words) - 1 else None
+        wanted = wanted_gap(word, runs_on) if index < len(words) - 1 else None
         if wanted is None:
             ends[index] += moved
             continue

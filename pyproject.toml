@@ -27,6 +27,7 @@ packages = ["videogen"]
 
 [tool.ruff]
 line-length = 130
+extend-exclude = ["videogen/visuals/icons"]  # shared with the video model, which keeps the same files
 
 [tool.ruff.lint]
 ignore = ["C408", "PLW1510"]
