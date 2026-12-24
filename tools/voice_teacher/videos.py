@@ -15,6 +15,7 @@ import hashlib
 import html
 import itertools
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -26,6 +27,8 @@ from pathlib import Path
 
 import numpy as np
 
+# transformers would otherwise fetch extra program code (kernels-community) from Hugging Face and run it on its own.
+os.environ["USE_HUB_KERNELS"] = "NO"
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 MEDIA = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".3gp", ".m4a", ".mp3", ".wav", ".ogg", ".opus", ".flac", ".aac"}
@@ -142,15 +145,31 @@ def stressed(audio: np.ndarray, rate: int, words: list[str], times: list[tuple[f
     return [index in chosen for index in range(len(words))]
 
 
+def teaching_text(aligner, audio: np.ndarray, rate: int, text: str, end: str = ".") -> tuple[str, float]:
+    """The text as the model reads it, with the stress and the pauses that are in the sound, and how surely it was heard."""
+    from mio import prompt
+
+    words = text.split()
+    times, sure = aligner.words(audio, rate, words)
+    marks = stressed(audio, rate, words, times)
+    gaps = [after[0] - before[1] for before, after in itertools.pairwise(times)] + [0.0]
+    said = [{"text": w, "stress": mark, "pause_after": gap if gap > 0.25 else 0} for w, mark, gap in zip(words, marks, gaps)]
+    if said[-1]["text"][-1].isalnum() or unicodedata.category(said[-1]["text"][-1]) in ("Mn", "Mc"):
+        said[-1]["text"] += end
+    return prompt(said, ""), float(np.nanmean(sure)) if np.isfinite(sure).any() else -9.0
+
+
 def chosen_words(good: list[dict], heard: dict, corrected: dict) -> list[dict]:
     """Rows with the text to teach. A person's correction wins, and an empty one means: do not use this piece."""
-    from words import AGREE
+    from words import good as both_agree
+    from words import joined
 
     out = []
     for row in good:
-        found = heard.get(row["id"], {"text": "", "agree": 0.0})
-        text = corrected[row["id"]] if row["id"] in corrected else found["text"] if found["agree"] >= AGREE else ""
+        found = heard.get(row["id"], {"text": "", "agree": 0.0, "langs": []})
+        text = corrected[row["id"]] if row["id"] in corrected else found["text"] if both_agree(found) else ""
         if text:
+            text = joined(text)
             out.append(row | {"text": text, "lang": language_of(text)})
     return out
 
@@ -194,9 +213,9 @@ def likeness(ear, audio: np.ndarray, prints: np.ndarray) -> tuple[float, float]:
     return whole, min(match(audio[start : start + size]) for start in starts)
 
 
-def judge(row: dict, same: float = SAME_VOICE) -> str:
+def judge(row: dict, same: float = SAME_VOICE, quiet: float = QUIET_BEHIND) -> str:
     """Why a piece is not used. Empty when it is good."""
-    if row["behind"] < QUIET_BEHIND:
+    if row["behind"] < quiet:
         return "music or noise"
     if row["like"] < same:
         return "another voice"
@@ -226,15 +245,24 @@ def report(rows: list[dict]) -> str:
 
 
 def to_hear(rows: list[dict]) -> list[dict]:
-    """The pieces a person should judge: the most doubtful ones we keep, some ordinary ones, and near misses."""
+    """The pieces a person should judge: the most doubtful ones we keep, the ones with
+    the loudest background, some ordinary ones, and near misses."""
     good = sorted((row for row in rows if not row["reason"]), key=lambda row: row["weakest"])
     doubtful, rest = good[:10], good[10:]
     ordinary = [rest[index] for index in np.linspace(0, len(rest) - 1, min(6, len(rest))).astype(int)] if rest else []
     missed = [row for row in rows if row["reason"] in ("another voice", "perhaps a second voice")]
-    return doubtful + ordinary + sorted(missed, key=lambda row: -row["like"])[:8]
+    noisy = sorted(rest, key=lambda row: row["behind"])[:8]
+    ordinary = [row for row in ordinary if row not in noisy]
+    return doubtful + noisy + ordinary + sorted(missed, key=lambda row: -row["like"])[:8]
 
 
-def page(rows: list[dict], sound: dict[str, bytes]) -> str:
+INTRO = (
+    "Write down two kinds of numbers: pieces marked as used where someone else speaks or music plays, "
+    "and pieces marked as left out that are only you. The words shown are only a rough first hearing."
+)
+
+
+def page(rows: list[dict], sound: dict[str, bytes], title: str = "Is this only you?", intro: str = INTRO) -> str:
     """One file with the sound inside, so that it opens on any device."""
     parts = []
     for number, row in enumerate(rows, 1):
@@ -242,13 +270,13 @@ def page(rows: list[dict], sound: dict[str, bytes]) -> str:
         data = base64.b64encode(sound[row["id"]]).decode()
         parts.append(
             f"<section><h2>{number}</h2><p>{state}</p><audio controls preload='none' src='data:audio/mpeg;base64,{data}'></audio>"
-            f"<p>{html.escape(row['text'])}</p><small>{row['lang'] or ''} {row['like']:.2f}, {html.escape(row['file'])}, {row['start'] / 60:.1f} min</small></section>"
+            f"<p>{html.escape(row['text'])}</p><small>{row['lang'] or ''} {row['like']:.2f}, background {row['behind']:.0f} dB below, {html.escape(row['file'])}, {row['start'] / 60:.1f} min</small></section>"
         )
     return (
-        "<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>Is this you?</title>"
+        "<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
+        f"<title>{title}</title>"
         "<style>body{font:18px system-ui;max-width:720px;margin:auto;padding:16px}section{border-top:1px solid #999}audio{width:100%}</style>"
-        "<h1>Is this only you?</h1><p>Write down two kinds of numbers: pieces marked as used where someone else speaks or music plays, "
-        "and pieces marked as left out that are only you. The words shown are only a rough first hearing.</p>" + "".join(parts)
+        f"<h1>{title}</h1><p>{intro}</p>" + "".join(parts)
     )
 
 
@@ -288,6 +316,7 @@ def main() -> None:
     ap.add_argument("--models", type=Path, default=HERE.parent.parent / "data" / "voices" / "teacher")
     ap.add_argument("--codes", action="store_true")
     ap.add_argument("--match", type=float, help="how alike a piece must be, in place of the limit from the sample")
+    ap.add_argument("--quiet", type=float, default=QUIET_BEHIND, help="how many dB the background must be below the voice")
     ap.add_argument("--cpu", action="store_true")
     o = ap.parse_args()
     device = "cuda" if torch.cuda.is_available() and not o.cpu else "cpu"
@@ -307,13 +336,16 @@ def main() -> None:
     for number, file in enumerate(files, 1):
         key = hashlib.sha256(f"{file.name}{file.stat().st_size}".encode()).hexdigest()[:10]
         kept = work / f"{key}.json"
-        if not kept.exists():
-            found = []
+        found = json.loads(kept.read_text(encoding="utf-8")) if kept.exists() else None
+        # A lower --quiet lets more pieces through than an earlier run looked at.
+        if found is None or any(row["behind"] >= o.quiet and not row["like"] for row in found):
             try:
                 audio = load(file, 16000)
             except SystemExit as problem:
                 print(problem, flush=True)
                 audio = np.zeros(0)
+        if found is None:
+            found = []
             for index, (start, end) in enumerate(pieces(audio, 16000)):
                 part = audio[int(start * 16000) : int(end * 16000)]
                 row = {
@@ -324,20 +356,23 @@ def main() -> None:
                     "behind": round(behind(part, 16000), 1),
                 }
                 row |= {"like": 0.0, "weakest": 0.0, "text": "", "sure": -9.0, "lang": None}
-                if row["behind"] >= QUIET_BEHIND:
-                    whole, weakest = likeness(ear, part, prints)
-                    row |= {"like": round(whole, 3), "weakest": round(weakest, 3)}
-                if row["like"] >= WORTH_READING:
-                    row["text"], sure = greedy(aligner.scores(part, 16000), aligner.blank, names)
-                    row |= {"sure": round(sure, 2), "lang": language_of(row["text"])}
                 found.append(row)
-            half = kept.with_suffix(".part")
-            half.write_text(json.dumps(found, ensure_ascii=False), encoding="utf-8")
-            half.replace(kept)
-        rows += json.loads(kept.read_text(encoding="utf-8"))
+        for row in found:
+            if row["behind"] < o.quiet or row["like"]:
+                continue
+            part = audio[int(row["start"] * 16000) : int(row["end"] * 16000)]
+            whole, weakest = likeness(ear, part, prints)
+            row |= {"like": round(whole, 3), "weakest": round(weakest, 3)}
+            if row["like"] >= WORTH_READING:
+                row["text"], sure = greedy(aligner.scores(part, 16000), aligner.blank, names)
+                row |= {"sure": round(sure, 2), "lang": language_of(row["text"])}
+        half = kept.with_suffix(".part")
+        half.write_text(json.dumps(found, ensure_ascii=False), encoding="utf-8")
+        half.replace(kept)
+        rows += found
         print(f"{number} of {len(files)}: {file.name}", flush=True)
     for row in rows:
-        row["reason"] = judge(row, same)
+        row["reason"] = judge(row, same, o.quiet)
     (home / "video_pieces.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
     good = [row for row in rows if not row["reason"]]
 
@@ -361,7 +396,7 @@ def make_rows(o, home: Path, clips: Path, good: list[dict], aligner, device: str
     """The training rows: the words with their stress, and the sound codes. The words come from words.json and corrections.json."""
     import soundfile as sf
     import torch
-    from mio import load_codec, prompt
+    from mio import load_codec
 
     heard = home / "words.json"
     if not heard.exists():
@@ -372,17 +407,10 @@ def make_rows(o, home: Path, clips: Path, good: list[dict], aligner, device: str
     rows = []
     for row in chosen_words(good, json.loads(heard.read_text(encoding="utf-8")), corrected):
         audio, rate = sf.read(clips / f"{row['id']}.wav")
-        words = row["text"].split()
         try:
-            times, _ = aligner.words(audio, rate, words)
+            line, _ = teaching_text(aligner, audio, rate, row["text"])
         except ValueError:
             continue
-        marks = stressed(audio, rate, words, times)
-        gaps = [after[0] - before[1] for before, after in itertools.pairwise(times)] + [0.0]
-        said = [{"text": w, "stress": mark, "pause_after": gap if gap > 0.25 else 0} for w, mark, gap in zip(words, marks, gaps)]
-        if said[-1]["text"][-1].isalnum() or unicodedata.category(said[-1]["text"][-1]) in ("Mn", "Mc"):
-            said[-1]["text"] += "."
-        line = prompt(said, "")
         sound = torch.from_numpy(audio.astype(np.float32)).to(device)
         if codec.config.sample_rate != rate:
             import torchaudio.functional as F

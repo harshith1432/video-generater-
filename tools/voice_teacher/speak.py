@@ -4,11 +4,12 @@ Each line is spoken several times. The take where every word is heard clearly
 and the stressed words stand out is kept.
 """
 
+import random
 import sys
 from pathlib import Path
 
 import numpy as np
-from mio import Voice, judge, note, prompt
+from mio import PUNCTUATION, Voice, judge, note, prompt
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from voice_shared import run, set_pauses
@@ -18,14 +19,42 @@ GOOD = -1.0  # a take below this is spoken again, up to three rounds
 LONGEST = 40  # seconds for one line
 
 
+# Words that open a thought. In natural talk (2026-12-24, 31 minutes) people often stop for a moment after them.
+OPENERS = {
+    "so", "and", "but", "now", "okay", "see", "right", "well",
+    "सो", "तो", "और", "फिर", "मतलब", "देखो", "अच्छा", "लेकिन", "पर", "यानी",
+    "ಸೊ", "ಸೋ", "ಈಗ", "ಮತ್ತು", "ಅಂದರೆ", "ಅಂದ್ರೆ", "ಆದರೆ", "ಸರಿ", "ನೋಡಿ",
+}  # fmt: skip
+OPENING = 0.18  # seconds; the pauses in that talk were mostly 0.2 to 0.5
+
+
+def natural_pauses(words: list[dict], line: str) -> list[dict]:
+    """No two pauses are the same length, and some small words that open a thought get a short one after them.
+
+    The name of the line decides, so that a line spoken again keeps its pauses.
+    """
+    chance, out = random.Random(line), []
+    for index, word in enumerate(words):
+        pause = word.get("pause_after", 0.0)
+        opens = index == 0 or words[index - 1].get("pause_after") or words[index - 1]["text"][-1:] in ".?!।"
+        small = word["text"].lower().strip(PUNCTUATION) in OPENERS
+        if pause:
+            pause *= chance.uniform(0.8, 1.25)
+        elif opens and small and index < len(words) - 1 and chance.random() < 0.5:
+            pause = OPENING * chance.uniform(0.8, 1.25)
+        out.append(word | {"pause_after": round(pause, 3)})
+    return out
+
+
 class Speaker:
-    def __init__(self, model_dir: Path, voice: str, language: str):
-        self.voice, self.language = Voice(model_dir, voice), language
+    def __init__(self, model_dir: Path, voice: str, language: str, adapter: Path | None | str = "chosen"):
+        chosen = Voice(model_dir, voice) if adapter == "chosen" else Voice(model_dir, voice, adapter, trained=bool(adapter))
+        self.voice, self.language = chosen, language
         self.rate = self.voice.rate
         self.doubts = model_dir / "voices" / voice / "doubtful_lines.jsonl"
 
     def speak(self, line: dict) -> tuple[np.ndarray, list[dict]]:
-        words = line["words"]
+        words = natural_pauses(line["words"], line["id"])
         text = prompt(words, line["delivery"], self.voice.learned)
         letters = sum(len(word["text"]) for word in words)
         seconds = min(LONGEST, 4 + letters * 0.16)

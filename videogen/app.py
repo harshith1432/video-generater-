@@ -115,8 +115,10 @@ def home() -> None:
         with ui.row().classes("items-end gap-4"):
             chosen = ui.select(choices, value=next(iter(choices)), label="Lesson").classes("w-80")
             language = ui.select({}, label="Language").classes("w-40")
-            speakers = {"": "Built-in voice"} | {name: f"Cloned: {name}" for name in settings.cloned_voices()}
-            speaker = ui.select(speakers, value="", label="Speaker").classes("w-44")
+            speakers = {"": "Built-in voice"} | {name: settings.voice_name(name) for name in settings.cloned_voices()}
+            if settings.lesson_voice(""):
+                speakers = {settings.BY_LESSON: "Chosen for each lesson"} | speakers
+            speaker = ui.select(speakers, value=next(iter(speakers)), label="Speaker").classes("w-44")
             quality = ui.select(QUALITY, value="draft", label="Quality").classes("w-44")
             silent = ui.checkbox("No voice (picture check)")
             make = ui.button("Make video", color="primary").props("text-color=dark")

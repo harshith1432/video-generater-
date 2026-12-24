@@ -14,12 +14,25 @@ import shutil
 import time
 from pathlib import Path
 
+# transformers would otherwise fetch extra program code (kernels-community) from Hugging Face and run it on its own.
+os.environ["USE_HUB_KERNELS"] = "NO"
 HERE = Path(__file__).parent
 
 
-def split(rows: list[dict]) -> tuple[list[dict], list[dict]]:
-    """One line of every twelve is kept for checking."""
-    return [r for n, r in enumerate(rows) if n % 12 != 5], [r for n, r in enumerate(rows) if n % 12 == 5]
+def split(rows: list[dict], home: Path) -> tuple[list[dict], list[dict]]:
+    """One line of every twelve is kept for checking.
+
+    split.json remembers which. A line kept from one version must not teach a later one, or the two cannot be compared.
+    """
+    target = home / "split.json"
+    known: dict[str, bool] = json.loads(target.read_text(encoding="utf-8")) if target.exists() else {}
+    new = [row["id"] for row in rows if row["id"] not in known]
+    if new:
+        known |= {name: number % 12 == 5 for number, name in enumerate(new)}
+        half = target.with_suffix(".part")
+        half.write_text(json.dumps(known), encoding="utf-8")
+        half.replace(target)
+    return [row for row in rows if not known[row["id"]]], [row for row in rows if known[row["id"]]]
 
 
 def read_rows(home: Path) -> list[dict]:
@@ -84,16 +97,21 @@ def main() -> None:
     ap.add_argument("--rank", type=int, default=32)
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--save-every", type=int, default=25)
+    ap.add_argument("--only-split", action="store_true", help="only write down which lines are kept, before new ones come in")
     o = ap.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     home = o.models / "voices" / o.name
+    if o.only_split:
+        train, check = split(read_rows(home), home)
+        print(f"{len(train)} lines to learn from, {len(check)} kept")
+        return
     run = home / "runs" / o.run
     run.mkdir(parents=True, exist_ok=True)
     tokenizer = AutoTokenizer.from_pretrained(o.models / "indic-mio")
     codes, end = code_ids(tokenizer), end_id(tokenizer)
     rows = read_rows(home)
-    train, check = split(rows)
+    train, check = split(rows, home)
     steps = math.ceil(len(train) * o.epochs / o.batch)
     steps = min(steps, o.max_steps or steps)
     order = order_of(len(train), o.epochs)

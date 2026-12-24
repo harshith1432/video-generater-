@@ -69,7 +69,7 @@ Finished videos are in `data/videos`. Each video comes with:
 ```
 uv run videogen check lessons/moon_phases/lesson.json
 uv run videogen build lessons/moon_phases/lesson.json --language en --quality draft
-uv run videogen make my_lesson.txt --language en --speaker teacher   # all three models
+uv run videogen make my_lesson.txt --language en --speaker by-lesson   # all three models; each lesson gets its own voice
 uv run videogen build lessons/moon_phases/lesson.json --silent    # pictures only, no voice needed
 uv run pytest
 ```
