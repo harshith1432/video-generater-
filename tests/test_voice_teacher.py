@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "tools/voice_teacher"))
 import align
 import compare
 import listen
+import many
 import mio
 import recordings
 import speak
@@ -387,3 +388,30 @@ def test_the_apps_voices_get_a_complete_order(tmp_path):
         order = voices.lines_to_say(tmp_path, voice, language, tmp_path)
         assert order["voice"] == voice and len({line["wav"] for line in order["lines"]}) == 4
         assert all({"text", "stress", "pause_after"} == set(word) for line in order["lines"] for word in line["words"])
+
+
+def test_files_are_spread_over_the_whole_set():
+    names = [name for _, name in many.files_of("kn")]
+    assert len(set(names)) == 24 and names[0].endswith("00000-of-00061.parquet") and names[-1].endswith("00060-of-00061.parquet")
+    assert len({name for _, name in many.files_of("hi")}) == 24 and len(many.files_of("en")) == 3
+
+
+def test_texts_keep_fillers_and_lose_marks():
+    assert (
+        many.clean(many.without_marks("{F Uh, } [ I, + I ] think {D you know, } that's it. /"))
+        == "Uh, I, I think you know, that's it."
+    )
+    assert many.clean("ಸೊ ಇದು ತುಂಬಾ ಚೆನ್ನಾಗಿದೆ.") == "ಸೊ ಇದು ತುಂಬಾ ಚೆನ್ನಾಗಿದೆ."
+    assert not many.clean("we paid 200 for all of it") and not many.clean("so [laughter] that was it then")
+
+
+def test_lively_clear_unscripted_clips_are_chosen():
+    row = {"text": "a b c d", "duration": 10.0, "scenario": "Extempore", "lang": "kn"}
+    rows = [row | {"id": f"r{n}", "lively": n / 1000, "speaker": f"s{n % 50}"} for n in range(1000)]
+    bad = [{"scenario": "Read"}, {"duration": 30.0}, {"text": ""}]
+    rows += [row | {"id": f"bad{n}", "lively": 0.7, "speaker": "x"} | change for n, change in enumerate(bad)]
+    chosen = many.choose(rows, 1.0)
+    assert sum(one["duration"] for one in chosen) == 3600 and not any(one["id"].startswith("bad") for one in chosen)
+    assert all(0.49 < one["lively"] < 0.98 for one in chosen)
+    alone = many.choose([one | {"speaker": "same"} for one in rows], 1.0)
+    assert sum(one["duration"] for one in alone) == 600

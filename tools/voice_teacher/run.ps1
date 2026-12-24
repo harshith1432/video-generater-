@@ -12,8 +12,9 @@
 #   run.ps1 voices -Source appfolder        two women and two men, from the Kokoro voices of the app
 #   run.ps1 tryout -Run v1/step_00150       a short lesson told by these four voices
 #   run.ps1 talking -Source folder          measures pauses, speed and melody in the videos
+#   run.ps1 many                            training data from natural talk of many people (23 GB); the next steps are in many.py
 param(
-    [Parameter(Mandatory)][ValidateSet('prepare', 'clone', 'data', 'videos', 'words', 'train', 'compare', 'listen', 'choose', 'voices', 'tryout', 'talking')][string]$Step,
+    [Parameter(Mandatory)][ValidateSet('prepare', 'clone', 'data', 'videos', 'words', 'train', 'compare', 'listen', 'choose', 'voices', 'tryout', 'talking', 'many')][string]$Step,
     [string]$Source, [string]$Name = 'teacher', [string]$Run, [string]$Sample, [switch]$Cpu, [switch]$Codes, [double]$Match, [double]$Quiet, [string[]]$Also
 )
 $ErrorActionPreference = 'Stop'
@@ -74,5 +75,6 @@ switch ($Step) {
     'voices' { Invoke-Checked $py @('voices.py', '--app', $Source) }
     'tryout' { Invoke-Checked $py (@('tryout.py') + $(if ($Run) { @('--adapter', "$Name/runs/$Run") } else { @() })) }
     'talking' { Invoke-Checked $py @('talking.py', '--folder', $Source, '--name', $Name) }
+    'many' { Invoke-Checked $py @('many.py', 'get'); Invoke-Checked $py @('many.py', 'make') }
     'choose' { Invoke-Checked $py @('listen.py', '--name', $Name, '--choose', $Run) }
 }
