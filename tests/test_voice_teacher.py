@@ -102,8 +102,8 @@ def test_training_continues_with_the_newest_finished_save(tmp_path):
             (folder / "done").touch()
     assert train.newest(tmp_path).name == "step_00050"
     assert train.order_of(10, 3) == train.order_of(10, 5)[:30]
-    rows = [{"id": n} for n in range(24)]
-    learn, check = train.split(rows)
+    rows = [{"id": str(n)} for n in range(24)]
+    learn, check = train.split(rows, tmp_path)
     assert len(check) == 2 and not {r["id"] for r in learn} & {r["id"] for r in check}
 
 
@@ -323,3 +323,16 @@ def test_the_blind_page_does_not_tell_which_voice_is_which():
     takes = [{"letter": letter, "sound": "AAAA"} for letter in "AB"]
     text = listen.listening_page("t", [{"id": "en_0", "text": "</script>", "takes": takes}])
     assert text.count("</script>") == 1 and "untrained" not in text and "__" not in text and 'join("\\n")' in text
+
+
+def test_kept_lines_stay_kept_when_recordings_are_added(tmp_path):
+    old = [{"id": f"v{n}"} for n in range(30)]
+    learned, kept = train.split(old, tmp_path)
+    assert [row["id"] for row in kept] == ["v5", "v17", "v29"] and len(learned) == 27
+    more, held = train.split([{"id": f"a{n}"} for n in range(12)] + old, tmp_path)
+    assert [row["id"] for row in held] == ["a5", "v5", "v17", "v29"] and len(more) == 38
+
+
+def test_the_name_of_a_recording_tells_its_language():
+    assert words.told("Hindi_free.ogg") == "hi" and words.told("WhatsApp video.mp4") is None
+    assert words.told("hindi.mp4") is None and words.told("Setu hindi_x.mp4") is None

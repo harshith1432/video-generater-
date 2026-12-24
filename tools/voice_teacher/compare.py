@@ -102,12 +102,13 @@ def main() -> None:
     from videos import Ear
 
     home = o.models / "voices" / o.name
-    out = home / "compare"
-    out.mkdir(exist_ok=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    learned, kept = split(read_rows(home))
+    learned, kept = split(read_rows(home), home)
     lines = [(row["id"], row["lang"], row["text"], None) for row in kept]
     lines += [(f"{lang}_{n}", lang, line, way) for lang, group in LINES.items() for n, (way, line) in enumerate(group)]
+
+    out = home / "compare" / f"{len(kept)}_kept"  # more recordings bring more kept lines, and then all are measured again
+    out.mkdir(parents=True, exist_ok=True)
 
     ear = Ear(o.models / "ear", device)
 
