@@ -140,11 +140,34 @@ def test_words_and_language_are_read_from_letters():
 
 
 def test_pieces_are_left_out_for_a_clear_reason():
-    good = {"behind": 40.0, "like": 0.95, "sure": -0.1, "text": "one two three", "lang": "en", "start": 0, "end": 60}
-    rows = [good, good | {"behind": 10.0}, good | {"like": 0.5}, good | {"sure": -2.0}, good | {"text": "hm"}]
+    good = {
+        "behind": 40.0,
+        "like": 0.95,
+        "weakest": 0.9,
+        "sure": -0.1,
+        "text": "one two three",
+        "lang": "en",
+        "start": 0,
+        "end": 60,
+    }
+    rows = [
+        good,
+        good | {"behind": 10.0},
+        good | {"like": 0.5},
+        good | {"weakest": 0.6},
+        good | {"sure": -2.0},
+        good | {"text": "hm"},
+    ]
     for row in rows:
         row["reason"] = videos.judge(row)
-    assert [row["reason"] for row in rows] == ["", "music or noise", "another voice", "words not clear", "words not clear"]
+    assert [row["reason"] for row in rows] == [
+        "",
+        "music or noise",
+        "another voice",
+        "perhaps a second voice",
+        "words not clear",
+        "words not clear",
+    ]
     assert "Good speech: 1.0 minutes" in videos.report(rows)
 
 
@@ -171,3 +194,39 @@ def test_stress_is_found_in_the_sound():
 def test_only_learned_ways_of_speaking_are_used():
     rows = [{"text": "one *two* <thinking>"}, {"text": "from a video."}]
     assert train.tags_in(rows) == ["thinking"]
+
+
+def test_a_short_word_from_someone_else_is_noticed():
+    class Ear:
+        def print_of(self, part):
+            other = float(np.mean(part > 0.5))
+            return np.array([1 - other, other])
+
+    mine = np.zeros(10 * RATE)
+    both = mine.copy()
+    both[7 * RATE : 8 * RATE] = 1
+    wanted = np.array([1.0, 0.0])
+    assert videos.likeness(Ear(), mine, wanted) == (1.0, 1.0)
+    whole, weakest = videos.likeness(Ear(), both, wanted)
+    assert whole >= videos.SAME_VOICE and weakest < videos.SAME_VOICE_PART
+
+
+def test_the_listening_page_has_the_doubtful_pieces_and_near_misses():
+    base = {"file": "<a>.mp4", "text": "hello & more", "start": 0, "end": 5}
+    rows = [base | {"id": f"g{n}", "like": 0.95, "weakest": 0.8 + n / 1000, "reason": ""} for n in range(40)]
+    rows += [base | {"id": f"b{n}", "like": n / 20, "weakest": 0.1, "reason": "another voice"} for n in range(12)]
+    rows.append(base | {"id": "m", "like": 0.0, "weakest": 0.0, "reason": "music or noise"})
+    chosen = [row["id"] for row in videos.to_hear(rows)]
+    assert chosen[:10] == [f"g{n}" for n in range(10)] and chosen[-8:] == [f"b{n}" for n in range(11, 3, -1)]
+    assert len(chosen) == 24 and "m" not in chosen
+    text = videos.page(videos.to_hear(rows), dict.fromkeys(chosen, b"sound"))
+    assert text.count("<audio") == 24 and "&lt;a&gt;.mp4" in text
+
+
+def test_long_lines_can_be_aligned():
+    targets = [1 + n % 3 for n in range(100)]  # more than 127 places on the path
+    scores = np.full((300, 4), -9.0)
+    for n, letter in enumerate(targets):
+        scores[3 * n : 3 * n + 2, letter] = scores[3 * n + 2, 0] = 0.0
+    spans, _ = align.viterbi(scores, targets, 0)
+    assert spans[-1] == (297, 298)

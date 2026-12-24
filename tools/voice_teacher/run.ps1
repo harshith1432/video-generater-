@@ -18,6 +18,7 @@ if ($Sample) { $Sample = (Resolve-Path $Sample).Path }
 Set-Location $PSScriptRoot
 $env:PYTHONUTF8 = '1'
 $models = [IO.Path]::GetFullPath("$PSScriptRoot\..\..\data\voices\teacher")
+$env:TORCH_HOME = "$models\torch"  # MioCodec downloads one more model by itself
 $py = "$PSScriptRoot\.venv\Scripts\python.exe"
 
 function Invoke-Checked([string]$Program, [string[]]$Arguments) {
@@ -34,7 +35,7 @@ switch ($Step) {
         Invoke-Checked $py @('-c', "import torch, torchaudio, miocodec; assert torch.cuda.is_available(), 'PyTorch cannot see the graphics card'; print(torch.__version__, torchaudio.__version__, torch.cuda.get_device_name(0))")
         Get-Model 'SPRINGLab/Indic-Mio' 'indic-mio'
         Get-Model 'Aratako/MioCodec-25Hz-24kHz' 'codec' @('config.yaml', 'model.safetensors')
-        Get-Model 'Cis-Labs/omniasr-ctc-300m-forced-aligner' 'aligner'
+        Get-Model 'SajayR/omniasr-ctc-300m-forced-aligner' 'aligner'
         Get-Model 'microsoft/wavlm-base-plus-sv' 'ear'
         Write-Host 'Ready for: run.ps1 clone -Source sample.ogg'
     }
