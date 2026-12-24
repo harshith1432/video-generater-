@@ -10,7 +10,7 @@
 #   run.ps1 choose -Run v1/step_00150       use this version in the videos
 param(
     [Parameter(Mandatory)][ValidateSet('prepare', 'clone', 'data', 'videos', 'words', 'train', 'listen', 'choose')][string]$Step,
-    [string]$Source, [string]$Name = 'teacher', [string]$Run, [string]$Sample, [switch]$Cpu, [switch]$Codes, [double]$Match, [double]$Quiet
+    [string]$Source, [string]$Name = 'teacher', [string]$Run, [string]$Sample, [switch]$Cpu, [switch]$Codes, [double]$Match, [double]$Quiet, [string[]]$Also
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -55,7 +55,7 @@ switch ($Step) {
         if (-not (Test-Path "$models\writer\model.safetensors")) {   # only its own files: nemo holds a second copy of the model
             Get-Model 'bodhan-ai/indic-transcribe-core' 'writer' @('config.json', 'generation_config.json', 'model.safetensors', 'feature_extractor.safetensors', 'tokenizer_config.json', 'tokenizer_multilingual.model', 'tokenizer_spl_tokens.model', 'configuration_indic_canary.py', 'feature_extraction_indic_canary.py', 'indic_transcribe.py', 'lid.py', 'long_form.py', 'modeling_indic_canary.py', 'tokenization_indic_canary.py', 'README.md', 'Bodhan_AI_Open_Model_License.md')
         }
-        Invoke-Checked $py (@('words.py', '--name', $Name) + $(if ($Source) { @('--file', $Source) } else { @() }))
+        Invoke-Checked $py (@('words.py', '--name', $Name) + $(if ($Source) { @('--file', $Source) } else { @() }) + $(if ($Also) { @('--also') + $Also.Split(',') } else { @() }))
     }
     'train' {
         if (-not $Run) { $Run = 'v1' }

@@ -144,12 +144,12 @@ def stressed(audio: np.ndarray, rate: int, words: list[str], times: list[tuple[f
 
 def chosen_words(good: list[dict], heard: dict, corrected: dict) -> list[dict]:
     """Rows with the text to teach. A person's correction wins, and an empty one means: do not use this piece."""
-    from words import AGREE
+    from words import good as both_agree
 
     out = []
     for row in good:
-        found = heard.get(row["id"], {"text": "", "agree": 0.0})
-        text = corrected[row["id"]] if row["id"] in corrected else found["text"] if found["agree"] >= AGREE else ""
+        found = heard.get(row["id"], {"text": "", "agree": 0.0, "langs": []})
+        text = corrected[row["id"]] if row["id"] in corrected else found["text"] if both_agree(found) else ""
         if text:
             out.append(row | {"text": text, "lang": language_of(text)})
     return out
