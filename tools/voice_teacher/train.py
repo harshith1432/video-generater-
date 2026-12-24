@@ -9,6 +9,7 @@ import json
 import math
 import os
 import random
+import re
 import shutil
 import time
 from pathlib import Path
@@ -19,6 +20,20 @@ HERE = Path(__file__).parent
 def split(rows: list[dict]) -> tuple[list[dict], list[dict]]:
     """One line of every twelve is kept for checking."""
     return [r for n, r in enumerate(rows) if n % 12 != 5], [r for n, r in enumerate(rows) if n % 12 == 5]
+
+
+def read_rows(home: Path) -> list[dict]:
+    """The recorded lines and the pieces from videos, whichever are there."""
+    files = [home / name for name in ("data.jsonl", "video_data.jsonl") if (home / name).exists()]
+    rows = [json.loads(line) for file in files for line in file.read_text(encoding="utf-8").splitlines()]
+    if not rows:
+        raise SystemExit(f"There is no training data in {home}. Run the step data or videos first.")
+    return rows
+
+
+def tags_in(rows: list[dict]) -> list[str]:
+    """The ways of speaking that the data teaches."""
+    return sorted({found[1] for row in rows if (found := re.search(r"<(\w+)>$", row["text"]))})
 
 
 def order_of(count: int, epochs: int) -> list[int]:
@@ -44,6 +59,7 @@ def save(run: Path, step: int, model, optimizer, facts: dict) -> None:
     shutil.rmtree(target, ignore_errors=True)  # a half-written one
     model.save_pretrained(target)
     torch.save({"optimizer": optimizer.state_dict(), "step": step}, target / "state.pt")
+    (target / "tags.json").write_text(json.dumps(facts.pop("tags")), encoding="utf-8")
     for file in target.iterdir():
         with file.open("r+b") as handle:
             os.fsync(handle.fileno())
@@ -76,7 +92,7 @@ def main() -> None:
     run.mkdir(parents=True, exist_ok=True)
     tokenizer = AutoTokenizer.from_pretrained(o.models / "indic-mio")
     codes, end = code_ids(tokenizer), end_id(tokenizer)
-    rows = [json.loads(line) for line in (home / "data.jsonl").read_text(encoding="utf-8").splitlines()]
+    rows = read_rows(home)
     train, check = split(rows)
     steps = math.ceil(len(train) * o.epochs / o.batch)
     steps = min(steps, o.max_steps or steps)
@@ -157,7 +173,7 @@ def main() -> None:
             )
         if step % o.save_every == 0 or step == steps:
             facts = {"step": step, "check": checked()}
-            save(run, step, model, optimizer, facts)
+            save(run, step, model, optimizer, facts | {"tags": tags_in(train)})
             write(**facts, saved=True)
     print(f"Finished. Now listen: run.ps1 listen -Run {o.run}")
 
