@@ -64,7 +64,7 @@ def flowing(words: list[dict], delivery: str) -> list[dict]:
 
 class Speaker:
     def __init__(
-        self, model_dir: Path, voice: str, language: str, adapter: Path | None | str = "chosen", expressive: bool = True
+        self, model_dir: Path, voice: str, language: str, adapter: Path | None | str = "chosen", expressive: bool = False
     ):
         chosen = Voice(model_dir, voice) if adapter == "chosen" else Voice(model_dir, voice, adapter, trained=bool(adapter))
         self.voice, self.language = chosen, language

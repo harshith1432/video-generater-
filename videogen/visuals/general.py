@@ -103,12 +103,18 @@ class Made(Stage):
         c.pixels += (self.picture - c.pixels) * on
 
 
+FIRST = 0.3  # seconds until the first card: the screen is never empty while the voice speaks
+
+
 def arrival_times(count: int, step: dict) -> list[float]:
-    """When each text appears: with its beat, or shared out over the speech when there are fewer beats than texts."""
-    beats = [beat["time"] for beat in step["beats"]]
+    """When each text appears: the first at once, and the others with their beats.
+
+    When there are fewer beats than texts, the rest is shared out over the speech.
+    """
+    beats = [min(FIRST, step["beats"][0]["time"]), *(beat["time"] for beat in step["beats"][1:])] if step["beats"] else []
     if len(beats) >= count:
         return beats[:count]
-    start = beats[-1] if beats else 0.3
+    start = beats[-1] if beats else FIRST
     left = count - len(beats)
     gap = max(0.4, (step["speech_end"] - start) / (left + 1))
     return beats + [start + gap * (index + (1 if beats else 0)) for index in range(left)]

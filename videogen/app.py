@@ -63,6 +63,7 @@ async def write_lesson(name: str, words: str, button, status) -> list[Path]:
     busy = True
     button.disable()
     messages: queue.Queue[str] = queue.Queue()
+    notes: list[str] = []
     try:
         TEXTS.mkdir(parents=True, exist_ok=True)
         text = TEXTS / (re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")[:60] + ".txt")
@@ -73,9 +74,14 @@ async def write_lesson(name: str, words: str, button, status) -> list[Path]:
         while not task.done():
             while not messages.empty():
                 status.text = messages.get()
+                notes += [status.text] if status.text.startswith(linked.CHECK) else []
             await asyncio.sleep(0.3)
         made = await task
-        status.text = f"{len(made)} new lessons are in the list."
+        while not messages.empty():
+            left = messages.get()
+            notes += [left] if left.startswith(linked.CHECK) else []
+        status.style("white-space: pre-line")
+        status.text = "\n".join([f"{len(made)} new lessons are in the list.", *notes])
         return made
     except (RuntimeError, ValueError, OSError) as problem:
         status.text = str(problem)
