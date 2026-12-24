@@ -7,6 +7,7 @@ from pathlib import Path
 from videogen import theme
 from videogen.lesson import Lesson, MarkError, parse_marks
 from videogen.settings import LANGUAGE_NAMES
+from videogen.visuals.icons.names import ready
 
 LANGUAGES = ("en", "hi", "kn")
 NOTHING = {"", "none", "no", "empty", "or empty", "null", "nothing", "false", "n/a", "-"}  # how a model says "no zoom"
@@ -162,7 +163,7 @@ def request(scene: dict) -> str:
     words = scene.get("on_screen", {}).get("en", [])
     if words:
         parts.append(f"Text on the screen: {'; '.join(map(str, words))}.")
-    return "\n".join(parts)
+    return ready("\n".join(parts))
 
 
 def load(path: Path) -> Lesson:
