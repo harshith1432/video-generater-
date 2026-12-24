@@ -3,13 +3,14 @@
 #   run.ps1 clone -Source sample.ogg        a first clone from a short sample
 #   run.ps1 listen                          hear the clone in English, Hindi and Kannada
 #   run.ps1 data -Source folder             training data from the recordings of lines\*.txt
-#   run.ps1 videos -Source folder -Sample sample.ogg [-Cpu] [-Codes]     your speech from your own videos
+#   run.ps1 videos -Source folder -Sample sample.ogg [-Cpu] [-Codes] [-Match 0.8]     your speech from your own videos
+#   run.ps1 words                           writes down what you say in those pieces, before videos -Codes
 #   run.ps1 train                           a short test, then the training
 #   run.ps1 listen -Run v1                  blind test of the untrained and trained versions
 #   run.ps1 choose -Run v1/step_00150       use this version in the videos
 param(
-    [Parameter(Mandatory)][ValidateSet('prepare', 'clone', 'data', 'videos', 'train', 'listen', 'choose')][string]$Step,
-    [string]$Source, [string]$Name = 'teacher', [string]$Run, [string]$Sample, [switch]$Cpu, [switch]$Codes
+    [Parameter(Mandatory)][ValidateSet('prepare', 'clone', 'data', 'videos', 'words', 'train', 'listen', 'choose')][string]$Step,
+    [string]$Source, [string]$Name = 'teacher', [string]$Run, [string]$Sample, [switch]$Cpu, [switch]$Codes, [double]$Match
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -18,6 +19,7 @@ if ($Sample) { $Sample = (Resolve-Path $Sample).Path }
 Set-Location $PSScriptRoot
 $env:PYTHONUTF8 = '1'
 $models = [IO.Path]::GetFullPath("$PSScriptRoot\..\..\data\voices\teacher")
+$env:TORCH_HOME = "$models\torch"  # MioCodec downloads one more model by itself
 $py = "$PSScriptRoot\.venv\Scripts\python.exe"
 
 function Invoke-Checked([string]$Program, [string[]]$Arguments) {
@@ -34,7 +36,7 @@ switch ($Step) {
         Invoke-Checked $py @('-c', "import torch, torchaudio, miocodec; assert torch.cuda.is_available(), 'PyTorch cannot see the graphics card'; print(torch.__version__, torchaudio.__version__, torch.cuda.get_device_name(0))")
         Get-Model 'SPRINGLab/Indic-Mio' 'indic-mio'
         Get-Model 'Aratako/MioCodec-25Hz-24kHz' 'codec' @('config.yaml', 'model.safetensors')
-        Get-Model 'Cis-Labs/omniasr-ctc-300m-forced-aligner' 'aligner'
+        Get-Model 'SajayR/omniasr-ctc-300m-forced-aligner' 'aligner'
         Get-Model 'microsoft/wavlm-base-plus-sv' 'ear'
         Write-Host 'Ready for: run.ps1 clone -Source sample.ogg'
     }
@@ -42,9 +44,15 @@ switch ($Step) {
     'data' { Invoke-Checked $py @('recordings.py', 'data', $Source, '--name', $Name) }
     'videos' {
         $list = @('videos.py', $Source, '--sample', $Sample, '--name', $Name)
+        if ($Match) { $list += @('--match', "$Match") }
         if ($Cpu) { $list += '--cpu' }
         if ($Codes) { $list += '--codes' }
         Invoke-Checked $py $list
+    }
+    'words' {
+        # This model asks each person to accept its terms on its page first, and then to sign in once with hf.exe auth login.
+        if (-not (Test-Path "$models\writer\indic_transcribe")) { Get-Model 'bodhan-ai/indic-transcribe-core' 'writer' }
+        Invoke-Checked $py (@('words.py', '--name', $Name) + $(if ($Source) { @('--file', $Source) } else { @() }))
     }
     'train' {
         if (-not $Run) { $Run = 'v1' }

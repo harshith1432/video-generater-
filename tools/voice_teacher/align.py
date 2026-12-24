@@ -35,7 +35,7 @@ def viterbi(scores: np.ndarray, targets: list[int], blank: int) -> tuple[list[tu
     path = np.zeros(frames, int)
     for t in range(frames - 1, -1, -1):
         path[t] = state
-        state -= steps[t, state]
+        state -= int(steps[t, state])  # an int8 cannot be taken from a place above 127
     spans, quality = [], np.zeros(count)
     for index in range(count):
         found = np.flatnonzero(path == 2 * index + 1)

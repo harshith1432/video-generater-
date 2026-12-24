@@ -10,12 +10,16 @@ same command continues after a stop. `--cpu` leaves the graphics card free.
 """
 
 import argparse
+import base64
 import hashlib
+import html
 import itertools
 import json
 import re
 import shutil
+import subprocess
 import sys
+import unicodedata
 import zipfile
 from collections import Counter
 from pathlib import Path
@@ -27,7 +31,12 @@ sys.path.insert(0, str(HERE))
 MEDIA = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".3gp", ".m4a", ".mp3", ".wav", ".ogg", ".opus", ".flac", ".aac"}
 SHORTEST, LONGEST = 2.5, 14.0  # seconds of one piece
 QUIET_BEHIND = 25.0  # dB between the voice and what is left when it pauses; music or a fan makes this small
-SAME_VOICE = 0.86  # likeness to the sample, from 0 to 1, as the model's makers advise
+SAME_VOICE = (
+    0.86  # likeness to the sample, up to 1, as the model's makers advise; `limit` lowers it when the sample asks for that
+)
+LOWEST = 0.84  # but never below this: four other voices reached 0.82 on 2026-12-24
+SHORT_PART = 0.06  # three seconds may be this much less like the sample than a whole piece
+WORTH_READING = 0.6  # below this it is surely someone else, and the words are not written down
 SURE = -0.6  # mean score of the recognised letters
 
 
@@ -133,6 +142,19 @@ def stressed(audio: np.ndarray, rate: int, words: list[str], times: list[tuple[f
     return [index in chosen for index in range(len(words))]
 
 
+def chosen_words(good: list[dict], heard: dict, corrected: dict) -> list[dict]:
+    """Rows with the text to teach. A person's correction wins, and an empty one means: do not use this piece."""
+    from words import AGREE
+
+    out = []
+    for row in good:
+        found = heard.get(row["id"], {"text": "", "agree": 0.0})
+        text = corrected[row["id"]] if row["id"] in corrected else found["text"] if found["agree"] >= AGREE else ""
+        if text:
+            out.append(row | {"text": text, "lang": language_of(text)})
+    return out
+
+
 class Ear:
     """Tells whether a piece is the voice of the sample."""
 
@@ -152,19 +174,34 @@ class Ear:
         return found / np.linalg.norm(found)
 
 
-def likeness(ear, audio: np.ndarray, wanted: np.ndarray) -> float:
-    """The worse half counts, so that two people in one piece are noticed."""
-    half = len(audio) // 2
-    parts = [audio[:half], audio[half:]] if len(audio) > 6 * 16000 else [audio]
-    return min(float(ear.print_of(part) @ wanted) for part in parts)
+def limit(prints: np.ndarray) -> float:
+    """How alike a piece must be. One person sounds less alike in another language, and the parts of the sample show how much."""
+    alike = prints @ prints.T - 2 * np.eye(len(prints))
+    lowest = float(alike.max(axis=1).min()) if len(prints) > 1 else 1.0
+    return max(LOWEST, min(SAME_VOICE, lowest - 0.02))
 
 
-def judge(row: dict) -> str:
+def likeness(ear, audio: np.ndarray, prints: np.ndarray) -> tuple[float, float]:
+    """How much the whole piece is like the nearest part of the sample, and how much its weakest three seconds are."""
+
+    def match(part: np.ndarray) -> float:
+        return float((prints @ ear.print_of(part)).max())
+
+    whole, size, step = match(audio), 3 * 16000, 24000
+    if len(audio) < size + step:
+        return whole, whole
+    starts = [*range(0, len(audio) - size, step), len(audio) - size]
+    return whole, min(match(audio[start : start + size]) for start in starts)
+
+
+def judge(row: dict, same: float = SAME_VOICE) -> str:
     """Why a piece is not used. Empty when it is good."""
     if row["behind"] < QUIET_BEHIND:
         return "music or noise"
-    if row["like"] < SAME_VOICE:
+    if row["like"] < same:
         return "another voice"
+    if row["weakest"] < same - SHORT_PART:
+        return "perhaps a second voice"
     if row["sure"] < SURE or len(row["text"].split()) < 3:
         return "words not clear"
     return ""
@@ -178,7 +215,64 @@ def report(rows: list[dict]) -> str:
     lines = [f"Good speech: {sum(good.values()) / 60:.1f} minutes in {sum(not r['reason'] for r in rows)} pieces"]
     lines += [f"  {name}: {seconds / 60:.1f} minutes" for name, seconds in good.most_common()]
     lines += [f"Left out, {name}: {seconds / 60:.1f} minutes" for name, seconds in bad.most_common()]
+    for name in ("en", "hi", "kn"):
+        found = [row["like"] for row in rows if row["lang"] == name]
+        if found:
+            low, middle, high = np.percentile(found, [10, 50, 90])
+            lines.append(
+                f"Likeness of all {name} pieces that were read: lowest tenth {low:.2f}, middle {middle:.2f}, highest tenth {high:.2f}"
+            )
     return "\n".join(lines)
+
+
+def to_hear(rows: list[dict]) -> list[dict]:
+    """The pieces a person should judge: the most doubtful ones we keep, some ordinary ones, and near misses."""
+    good = sorted((row for row in rows if not row["reason"]), key=lambda row: row["weakest"])
+    doubtful, rest = good[:10], good[10:]
+    ordinary = [rest[index] for index in np.linspace(0, len(rest) - 1, min(6, len(rest))).astype(int)] if rest else []
+    missed = [row for row in rows if row["reason"] in ("another voice", "perhaps a second voice")]
+    return doubtful + ordinary + sorted(missed, key=lambda row: -row["like"])[:8]
+
+
+def page(rows: list[dict], sound: dict[str, bytes]) -> str:
+    """One file with the sound inside, so that it opens on any device."""
+    parts = []
+    for number, row in enumerate(rows, 1):
+        state = f"Left out: {row['reason']}" if row["reason"] else "Used for training"
+        data = base64.b64encode(sound[row["id"]]).decode()
+        parts.append(
+            f"<section><h2>{number}</h2><p>{state}</p><audio controls preload='none' src='data:audio/mpeg;base64,{data}'></audio>"
+            f"<p>{html.escape(row['text'])}</p><small>{row['lang'] or ''} {row['like']:.2f}, {html.escape(row['file'])}, {row['start'] / 60:.1f} min</small></section>"
+        )
+    return (
+        "<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>Is this you?</title>"
+        "<style>body{font:18px system-ui;max-width:720px;margin:auto;padding:16px}section{border-top:1px solid #999}audio{width:100%}</style>"
+        "<h1>Is this only you?</h1><p>Write down two kinds of numbers: pieces marked as used where someone else speaks or music plays, "
+        "and pieces marked as left out that are only you. The words shown are only a rough first hearing.</p>" + "".join(parts)
+    )
+
+
+def mp3(file: Path, start: float, end: float) -> bytes:
+    command = [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-ss",
+        str(start),
+        "-t",
+        str(end - start),
+        "-i",
+        str(file),
+        "-vn",
+        "-ac",
+        "1",
+        "-b:a",
+        "64k",
+        "-f",
+        "mp3",
+        "-",
+    ]
+    return subprocess.run(command, capture_output=True, check=True).stdout
 
 
 def main() -> None:
@@ -193,6 +287,7 @@ def main() -> None:
     ap.add_argument("--name", default="teacher")
     ap.add_argument("--models", type=Path, default=HERE.parent.parent / "data" / "voices" / "teacher")
     ap.add_argument("--codes", action="store_true")
+    ap.add_argument("--match", type=float, help="how alike a piece must be, in place of the limit from the sample")
     ap.add_argument("--cpu", action="store_true")
     o = ap.parse_args()
     device = "cuda" if torch.cuda.is_available() and not o.cpu else "cpu"
@@ -203,10 +298,10 @@ def main() -> None:
     work.mkdir(parents=True, exist_ok=True)
     clips.mkdir(parents=True, exist_ok=True)
 
-    prints = [ear.print_of(part) for part in chunks(load(o.sample, 16000), 16000, 8.0)]
-    wanted = np.mean(prints, axis=0)
-    wanted /= np.linalg.norm(wanted)
-    print("The sample is like itself:", " ".join(f"{float(p @ wanted):.2f}" for p in prints), flush=True)
+    prints = np.array([ear.print_of(part) for part in chunks(load(o.sample, 16000), 16000, 8.0)])
+    same = o.match or limit(prints)
+    print("The parts of the sample are this much alike:", np.round(prints @ prints.T, 2).tolist(), flush=True)
+    print(f"A piece must be at least {same:.2f} like the nearest part", flush=True)
 
     files, rows = unpack(o.folder), []
     for number, file in enumerate(files, 1):
@@ -228,10 +323,11 @@ def main() -> None:
                     "end": end,
                     "behind": round(behind(part, 16000), 1),
                 }
-                row |= {"like": 0.0, "text": "", "sure": -9.0, "lang": None}
+                row |= {"like": 0.0, "weakest": 0.0, "text": "", "sure": -9.0, "lang": None}
                 if row["behind"] >= QUIET_BEHIND:
-                    row["like"] = round(likeness(ear, part, wanted), 3)
-                if row["like"] >= SAME_VOICE:
+                    whole, weakest = likeness(ear, part, prints)
+                    row |= {"like": round(whole, 3), "weakest": round(weakest, 3)}
+                if row["like"] >= WORTH_READING:
                     row["text"], sure = greedy(aligner.scores(part, 16000), aligner.blank, names)
                     row |= {"sure": round(sure, 2), "lang": language_of(row["text"])}
                 found.append(row)
@@ -241,7 +337,7 @@ def main() -> None:
         rows += json.loads(kept.read_text(encoding="utf-8"))
         print(f"{number} of {len(files)}: {file.name}", flush=True)
     for row in rows:
-        row["reason"] = judge(row)
+        row["reason"] = judge(row, same)
     (home / "video_pieces.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
     good = [row for row in rows if not row["reason"]]
 
@@ -252,27 +348,31 @@ def main() -> None:
             if row["file"] == name:
                 start = max(0, int((row["start"] - 0.1) * 24000))
                 sf.write(clips / f"{row['id']}.wav", audio[start : int((row["end"] + 0.1) * 24000)], 24000)
+    chosen = to_hear(rows)
+    heard = {row["id"]: mp3(paths[row["file"]], row["start"], row["end"]) for row in chosen}
+    (home / "is_this_you.html").write_text(page(chosen, heard), encoding="utf-8")
     print(report(rows), flush=True)
+    print(f"Listen before training: {home / 'is_this_you.html'}", flush=True)
     if o.codes:
         make_rows(o, home, clips, good, aligner, device)
 
 
 def make_rows(o, home: Path, clips: Path, good: list[dict], aligner, device: str) -> None:
-    """The training rows: the words with their stress, and the sound codes. Corrected words in corrections.json win."""
+    """The training rows: the words with their stress, and the sound codes. The words come from words.json and corrections.json."""
     import soundfile as sf
     import torch
     from mio import load_codec, prompt
 
+    heard = home / "words.json"
+    if not heard.exists():
+        raise SystemExit("The words are not written down yet. Run the step words first.")
     codec = load_codec(o.models / "codec", device)
     fixed = home / "corrections.json"
     corrected = json.loads(fixed.read_text(encoding="utf-8")) if fixed.exists() else {}
     rows = []
-    for row in good:
-        text = corrected.get(row["id"], row["text"])
-        if not text:  # an empty correction means: do not use this piece
-            continue
+    for row in chosen_words(good, json.loads(heard.read_text(encoding="utf-8")), corrected):
         audio, rate = sf.read(clips / f"{row['id']}.wav")
-        words = text.split()
+        words = row["text"].split()
         try:
             times, _ = aligner.words(audio, rate, words)
         except ValueError:
@@ -280,7 +380,8 @@ def make_rows(o, home: Path, clips: Path, good: list[dict], aligner, device: str
         marks = stressed(audio, rate, words, times)
         gaps = [after[0] - before[1] for before, after in itertools.pairwise(times)] + [0.0]
         said = [{"text": w, "stress": mark, "pause_after": gap if gap > 0.25 else 0} for w, mark, gap in zip(words, marks, gaps)]
-        said[-1]["text"] += "."
+        if said[-1]["text"][-1].isalnum() or unicodedata.category(said[-1]["text"][-1]) in ("Mn", "Mc"):
+            said[-1]["text"] += "."
         line = prompt(said, "")
         sound = torch.from_numpy(audio.astype(np.float32)).to(device)
         if codec.config.sample_rate != rate:

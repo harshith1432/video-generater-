@@ -113,6 +113,7 @@ Your own videos also work: put them, or the zip files of Google Takeout, in a fo
 | Indic-Mio voice model | Apache 2.0, but part of its training data (Expresso) is non-commercial: use it for private tests until this is cleared |
 | MioCodec, omniASR aligner | MIT, Apache 2.0 |
 | `microsoft/wavlm-base-plus-sv`, which recognises the speaker | CC BY-SA 3.0; used only to sort recordings |
+| `bodhan-ai/indic-transcribe-core`, which writes down recordings | Indic Open Model License 1.0, built on `nvidia/canary-1b-v2`: accept its terms before the download |
 | Piper, Praat (parselmouth), eSpeak NG, Blender and the scripts that use them | GPL, kept as separate programs |
 | Baloo 2, Baloo Tamma 2 and Noto Sans fonts | SIL Open Font Licence, texts in `videogen/visuals/fonts` |
 | Moon and Earth pictures | NASA (LRO and Blue Marble), copied from public examples; confirm the source files before selling videos |
