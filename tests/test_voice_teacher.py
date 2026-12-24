@@ -13,8 +13,11 @@ import compare
 import listen
 import mio
 import recordings
+import talking
 import train
+import tryout
 import videos
+import voices
 import words
 
 DELIVERIES = {"story", "explain", "stress", "question", "wonder", "excited", "thinking", "serious", "calm", "recap"}
@@ -336,3 +339,35 @@ def test_kept_lines_stay_kept_when_recordings_are_added(tmp_path):
 def test_the_name_of_a_recording_tells_its_language():
     assert words.told("Hindi_free.ogg") == "hi" and words.told("WhatsApp video.mp4") is None
     assert words.told("hindi.mp4") is None and words.told("Setu hindi_x.mp4") is None
+
+
+def test_pauses_are_never_the_same_length():
+    words_ = tryout.spoken_words("Okay, *so* look. | And then || it *really floats* here.", np.random.default_rng(0))
+    assert [word["text"] for word in words_] == ["Okay,", "so", "look.", "And", "then", "it", "really", "floats", "here."]
+    assert [word["stress"] for word in words_] == [False, True, False, False, False, False, True, True, False]
+    pauses = [word["pause_after"] for word in words_]
+    assert 0.25 < pauses[2] < 0.47 < pauses[4] < 0.86 and sum(pause > 0 for pause in pauses) == 2
+    for group in tryout.LESSON.values():
+        assert all(any(word["stress"] for word in tryout.spoken_words(line)) for _, line in group)
+
+
+def test_a_high_and_a_low_clean_voice_are_chosen():
+    names = [f"kn/knf_{speaker:05d}_{line:011d}.wav" for speaker in range(3) for line in range(10 + 10 * speaker)]
+    assert list(voices.by_speaker([*names, "line_index.tsv"])) == ["knf_00001", "knf_00002"]
+    found = voices.two_voices([{"pitch": 180 + n, "behind": 60 - n, "speaker": n} for n in range(12)])
+    assert [one["speaker"] for one in found] == [5, 0]
+
+
+def test_the_page_of_the_new_voices_is_one_file():
+    takes = [{"id": "woman_1_en", "language": "English", "sound": "AAAA"}]
+    text = tryout.try_page("t", [{"title": "</script>", "takes": takes}])
+    assert text.count("</script>") == 1 and "__" not in text and 'join("\\n")' in text
+
+
+def test_pauses_are_found_between_the_words():
+    quiet = np.random.default_rng(1).normal(0, 0.002, int(0.5 * RATE))
+    voice = np.random.default_rng(2).normal(0, 0.2, 2 * RATE)
+    audio = np.concatenate([voice[: int(1.5 * RATE)], quiet, voice, quiet[: RATE // 10], voice])
+    (start, end), *more = talking.silences(audio, RATE)
+    assert abs(start - 1.5) < 0.05 and abs(end - 2.0) < 0.05 and not more
+    assert talking.around([(1.5, 2.0)], ["a", "so", "b"], [(0, 0.7), (0.8, 1.5), (2.0, 3.0)]) == [("so", "b")]

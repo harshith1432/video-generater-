@@ -9,8 +9,11 @@
 #   run.ps1 compare -Run v1,v2              measures these runs on lines they never saw
 #   run.ps1 listen -Run v1/step_00150       blind test of this version against the untrained one
 #   run.ps1 choose -Run v1/step_00150       use this version in the videos
+#   run.ps1 voices -Source folder           two women and two men from OpenSLR 79 (kn_in_female.zip, kn_in_male.zip)
+#   run.ps1 tryout -Run v1/step_00150       a short lesson told by these four voices
+#   run.ps1 talking -Source folder          measures pauses, speed and melody in the videos
 param(
-    [Parameter(Mandatory)][ValidateSet('prepare', 'clone', 'data', 'videos', 'words', 'train', 'compare', 'listen', 'choose')][string]$Step,
+    [Parameter(Mandatory)][ValidateSet('prepare', 'clone', 'data', 'videos', 'words', 'train', 'compare', 'listen', 'choose', 'voices', 'tryout', 'talking')][string]$Step,
     [string]$Source, [string]$Name = 'teacher', [string]$Run, [string]$Sample, [switch]$Cpu, [switch]$Codes, [double]$Match, [double]$Quiet, [string[]]$Also
 )
 $ErrorActionPreference = 'Stop'
@@ -68,5 +71,8 @@ switch ($Step) {
     }
     'compare' { Invoke-Checked $py (@('compare.py', '--name', $Name, '--runs') + $Run.Split(',')) }
     'listen' { Invoke-Checked $py (@('listen.py', '--name', $Name) + $(if ($Run) { @('--run', $Run) } else { @() })) }
+    'voices' { Invoke-Checked $py @('voices.py', "woman=$Source\kn_in_female.zip", "man=$Source\kn_in_male.zip") }
+    'tryout' { Invoke-Checked $py (@('tryout.py') + $(if ($Run) { @('--adapter', "$Name/runs/$Run") } else { @() })) }
+    'talking' { Invoke-Checked $py @('talking.py', '--folder', $Source, '--name', $Name) }
     'choose' { Invoke-Checked $py @('listen.py', '--name', $Name, '--choose', $Run) }
 }
