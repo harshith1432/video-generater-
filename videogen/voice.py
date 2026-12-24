@@ -19,6 +19,19 @@ def line_jobs(lesson: Lesson, language: str) -> list[dict]:
     return jobs
 
 
+def whole(wav: Path) -> bool:
+    """The sound is there and is as long as its word times say. A build that was stopped or disturbed can leave a mix."""
+    timing = wav.with_suffix(".json")
+    if not (wav.exists() and timing.exists()):
+        return False
+    try:
+        length = json.loads(timing.read_text(encoding="utf-8"))["duration"]
+        with wave.open(str(wav), "rb") as sound:
+            return abs(sound.getnframes() / sound.getframerate() - length) < 0.02
+    except (ValueError, KeyError, EOFError, wave.Error):
+        return False
+
+
 def speak(lesson: Lesson, language: str, folder: Path, silent: bool = False, speaker: str = "") -> dict[str, dict]:
     """Make the sound of every line. Returns {line id: {wav, duration, words}}.
 
@@ -38,7 +51,7 @@ def speak(lesson: Lesson, language: str, folder: Path, silent: bool = False, spe
     for job in jobs:
         key = json.dumps([voice.voice, voice.code, job], ensure_ascii=False, sort_keys=True).encode()
         job["wav"] = str(folder / f"{job['id']}_{hashlib.sha256(engine + key).hexdigest()[:12]}.wav")
-    missing = [job for job in jobs if not Path(job["wav"]).with_suffix(".json").exists()]
+    missing = [job for job in jobs if not whole(Path(job["wav"]))]
     if missing:
         order = {
             "model_dir": str(settings.home() / "voices" / voice.model),
@@ -55,6 +68,9 @@ def speak(lesson: Lesson, language: str, folder: Path, silent: bool = False, spe
         if done.returncode:
             last = (done.stderr.strip() or "no message").splitlines()[-1]
             raise RuntimeError(f"The {settings.LANGUAGE_NAMES.get(language, language)} voice stopped: {last}")
+    broken = [job["id"] for job in missing if not whole(Path(job["wav"]))]
+    if broken:
+        raise RuntimeError(f"The sound of {', '.join(broken)} does not fit its word times. Make the video again.")
     spoken = {}
     for job in jobs:
         timing = json.loads(Path(job["wav"]).with_suffix(".json").read_text(encoding="utf-8"))

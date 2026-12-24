@@ -56,6 +56,18 @@ EVERYDAY = {
         ("excited", "ಅದಕ್ಕೇ ಐಸು ನೀರಿಗಿಂತ *ಹಗುರ* ಇರುತ್ತೆ! || ಅಷ್ಟೇ, ತುಂಬಾ ಸಿಂಪಲ್ ಅಲ್ವಾ?"),
     ],
 }  # fmt: skip
+# The start of the Moon lesson as one would tell it to a friend: other words, not only shorter endings, and a feeling per line.
+TALK = {
+    "kn": [
+        ("story", "ನೀವು ನೋಡಿರ್ತೀರಾ ಅಲ್ವಾ, | ಒಂದೊಂದ್ ದಿನ ಚಂದ್ರ *ಫುಲ್ ರೌಂಡಾಗಿ* ಕಾಣ್ಸುತ್ತೆ."),
+        ("explain", "ಇನ್ನೊಂದ್ ದಿನ ನೋಡಿದ್ರೆ, | ಬರೀ *ಒಂಚೂರೇ* ಕಾಣ್ಸುತ್ತೆ."),
+        ("wonder", "ಕೆಲವೊಂದ್ ದಿನ ಅಂತೂ, | ಕಾಣ್ಸೋದೇ *ಇಲ್ಲ*!"),
+        ("question", "ಯಾಕ್ ಹಿಂಗೆ? | ಚಂದ್ರ *ಎಲ್ಲೋಯ್ತು*?"),
+        ("thinking", "ಏನ್ ಗೊತ್ತಾ? | ಚಂದ್ರಂಗೆ *ಸ್ವಂತ ಲೈಟೇ* ಇಲ್ಲ."),
+        ("explain", "ಸೂರ್ಯನ್ ಲೈಟ್ ಬಿದ್ರೆ *ಮಾತ್ರ* ಅದು ಹೊಳ್ಯೋದು."),
+        ("excited", "*ಇಷ್ಟೇ* ವಿಷ್ಯ, ತುಂಬಾ ಸಿಂಪಲ್!"),
+    ],
+}  # fmt: skip
 PLAIN = {
     "en": "When water freezes, its particles move apart and it takes up more space. Therefore, ice is lighter than water and it floats.",
     "hi": "पानी जमने पर उसके कण दूर हो जाते हैं और वह अधिक स्थान घेरता है। इसलिए बर्फ़ पानी से हल्की होती है और तैरती है।",
@@ -120,6 +132,9 @@ def main() -> None:
     )
     ap.add_argument("--models", type=Path, default=HERE.parent.parent / "data" / "voices" / "teacher")
     ap.add_argument("--everyday", action="store_true", help="only Hindi and Kannada, in the words of daily life, without a page")
+    ap.add_argument(
+        "--talk", action="store_true", help="only the start of the Moon lesson, steady and with feeling, without a page"
+    )
     o = ap.parse_args()
 
     import soundfile as sf
@@ -134,9 +149,11 @@ def main() -> None:
     out = o.models / "tryout" / (o.adapter or "untrained").replace("/", "_")
     out.mkdir(parents=True, exist_ok=True)
 
-    def told(voice: str, language: str, trained: Path | None, lines: list[tuple[str, str]], name: str) -> dict:
+    def told(
+        voice: str, language: str, trained: Path | None, lines: list[tuple[str, str]], name: str, feeling: bool = False
+    ) -> dict:
         torch.manual_seed(0)
-        speaker, parts = Speaker(o.models, voice, language, trained), []
+        speaker, parts = Speaker(o.models, voice, language, trained, expressive=feeling), []
         for number, (delivery, line) in enumerate(lines):
             words = spoken_words(line)
             audio, _ = speaker.speak({"id": f"{name}_{number}", "words": words, "delivery": delivery})
@@ -147,6 +164,12 @@ def main() -> None:
         sound = base64.b64encode(mp3(out / f"{name}.wav", 0, 120)).decode()
         return {"id": name, "language": LANGUAGES[language], "sound": sound}
 
+    if o.talk:
+        for voice in o.voices:
+            for language, lines in TALK.items():
+                told(voice, language, adapter, lines, f"talk_{voice}_{language}")
+                told(voice, language, adapter, lines, f"talk_feeling_{voice}_{language}", feeling=True)
+        return
     if o.everyday:
         for voice in o.voices:
             for language, lines in EVERYDAY.items():
