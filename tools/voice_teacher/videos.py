@@ -234,7 +234,13 @@ def to_hear(rows: list[dict]) -> list[dict]:
     return doubtful + ordinary + sorted(missed, key=lambda row: -row["like"])[:8]
 
 
-def page(rows: list[dict], sound: dict[str, bytes]) -> str:
+INTRO = (
+    "Write down two kinds of numbers: pieces marked as used where someone else speaks or music plays, "
+    "and pieces marked as left out that are only you. The words shown are only a rough first hearing."
+)
+
+
+def page(rows: list[dict], sound: dict[str, bytes], title: str = "Is this only you?", intro: str = INTRO) -> str:
     """One file with the sound inside, so that it opens on any device."""
     parts = []
     for number, row in enumerate(rows, 1):
@@ -245,10 +251,10 @@ def page(rows: list[dict], sound: dict[str, bytes]) -> str:
             f"<p>{html.escape(row['text'])}</p><small>{row['lang'] or ''} {row['like']:.2f}, {html.escape(row['file'])}, {row['start'] / 60:.1f} min</small></section>"
         )
     return (
-        "<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>Is this you?</title>"
+        "<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
+        f"<title>{title}</title>"
         "<style>body{font:18px system-ui;max-width:720px;margin:auto;padding:16px}section{border-top:1px solid #999}audio{width:100%}</style>"
-        "<h1>Is this only you?</h1><p>Write down two kinds of numbers: pieces marked as used where someone else speaks or music plays, "
-        "and pieces marked as left out that are only you. The words shown are only a rough first hearing.</p>" + "".join(parts)
+        f"<h1>{title}</h1><p>{intro}</p>" + "".join(parts)
     )
 
 
