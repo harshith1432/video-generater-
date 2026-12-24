@@ -479,3 +479,9 @@ def test_english_is_never_told_a_feeling_the_model_does_not_know():
     assert expression.feel("wonder", "kn") == "<surprise>" and expression.feel("wonder", "en") == "<happy>"
     assert expression.feel("question", "en") == "" and expression.feel("excited", "en") == "<happy>"
     assert "<surprise>" not in {expression.feel(delivery, "en") for delivery in DELIVERIES}
+
+
+def test_a_thought_runs_on_until_its_sentence_ends():
+    words = [{"text": "It", "pause_after": 0.25}, {"text": "shines.", "pause_after": 0.25}, {"text": "This", "pause_after": 0.5}]
+    assert [word["pause_after"] for word in speak.flowing(words, "explain")] == [0, 0.25, 0.5]
+    assert [word["pause_after"] for word in speak.flowing(words, "stress")] == [0.25, 0.25, 0.5]

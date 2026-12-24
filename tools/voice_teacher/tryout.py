@@ -59,13 +59,11 @@ EVERYDAY = {
 # The start of the Moon lesson as one would tell it to a friend: other words, not only shorter endings, and a feeling per line.
 TALK = {
     "en": [
-        ("story", "You've seen this, right? | Some nights, the Moon is a big, *round* ball."),
-        ("explain", "Other nights, | it's just a *thin* little slice."),
-        ("wonder", "And some nights, | it's *completely* gone!"),
-        ("question", "So, what's going on? | Where did it *go*?"),
-        ("thinking", "Here's the thing. | The Moon has *no light* of its own."),
-        ("explain", "It only shines | when *sunlight* falls on it."),
-        ("excited", "That is the *whole* secret!"),
+        ("story", "You've seen this, right? Some nights, the Moon is a big, *round* ball, and other nights it's just a thin little slice."),
+        ("wonder", "And some nights, it's *completely* gone!"),
+        ("question", "So what's going on? Where did it *go*?"),
+        ("explain", "Well, here's the thing. The Moon has *no light* of its own. It only shines when sunlight falls on it."),
+        ("excited", "And that is the *whole* secret!"),
     ],
     "kn": [
         ("story", "ನೀವು ನೋಡಿರ್ತೀರಾ ಅಲ್ವಾ, | ಒಂದೊಂದ್ ದಿನ ಚಂದ್ರ *ಫುಲ್ ರೌಂಡಾಗಿ* ಕಾಣ್ಸುತ್ತೆ."),
