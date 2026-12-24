@@ -10,11 +10,14 @@ same command continues after a stop. `--cpu` leaves the graphics card free.
 """
 
 import argparse
+import base64
 import hashlib
+import html
 import itertools
 import json
 import re
 import shutil
+import subprocess
 import sys
 import zipfile
 from collections import Counter
@@ -28,6 +31,7 @@ MEDIA = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".3gp", ".m4a", ".mp3", ".wav"
 SHORTEST, LONGEST = 2.5, 14.0  # seconds of one piece
 QUIET_BEHIND = 25.0  # dB between the voice and what is left when it pauses; music or a fan makes this small
 SAME_VOICE = 0.86  # likeness to the sample, from 0 to 1, as the model's makers advise
+SAME_VOICE_PART = 0.80  # the same for the weakest three seconds, which show a second person who says only a few words
 SURE = -0.6  # mean score of the recognised letters
 
 
@@ -152,11 +156,13 @@ class Ear:
         return found / np.linalg.norm(found)
 
 
-def likeness(ear, audio: np.ndarray, wanted: np.ndarray) -> float:
-    """The worse half counts, so that two people in one piece are noticed."""
-    half = len(audio) // 2
-    parts = [audio[:half], audio[half:]] if len(audio) > 6 * 16000 else [audio]
-    return min(float(ear.print_of(part) @ wanted) for part in parts)
+def likeness(ear, audio: np.ndarray, wanted: np.ndarray) -> tuple[float, float]:
+    """How much the whole piece is like the sample, and how much its weakest three seconds are."""
+    whole, size, step = float(ear.print_of(audio) @ wanted), 3 * 16000, 24000
+    if len(audio) < size + step:
+        return whole, whole
+    starts = [*range(0, len(audio) - size, step), len(audio) - size]
+    return whole, min(float(ear.print_of(audio[start : start + size]) @ wanted) for start in starts)
 
 
 def judge(row: dict) -> str:
@@ -165,6 +171,8 @@ def judge(row: dict) -> str:
         return "music or noise"
     if row["like"] < SAME_VOICE:
         return "another voice"
+    if row["weakest"] < SAME_VOICE_PART:
+        return "perhaps a second voice"
     if row["sure"] < SURE or len(row["text"].split()) < 3:
         return "words not clear"
     return ""
@@ -179,6 +187,56 @@ def report(rows: list[dict]) -> str:
     lines += [f"  {name}: {seconds / 60:.1f} minutes" for name, seconds in good.most_common()]
     lines += [f"Left out, {name}: {seconds / 60:.1f} minutes" for name, seconds in bad.most_common()]
     return "\n".join(lines)
+
+
+def to_hear(rows: list[dict]) -> list[dict]:
+    """The pieces a person should judge: the most doubtful ones we keep, some ordinary ones, and near misses."""
+    good = sorted((row for row in rows if not row["reason"]), key=lambda row: row["weakest"])
+    doubtful, rest = good[:10], good[10:]
+    ordinary = [rest[index] for index in np.linspace(0, len(rest) - 1, min(6, len(rest))).astype(int)] if rest else []
+    missed = [row for row in rows if row["reason"] in ("another voice", "perhaps a second voice")]
+    return doubtful + ordinary + sorted(missed, key=lambda row: -row["like"])[:8]
+
+
+def page(rows: list[dict], sound: dict[str, bytes]) -> str:
+    """One file with the sound inside, so that it opens on any device."""
+    parts = []
+    for number, row in enumerate(rows, 1):
+        state = f"Left out: {row['reason']}" if row["reason"] else "Used for training"
+        data = base64.b64encode(sound[row["id"]]).decode()
+        parts.append(
+            f"<section><h2>{number}</h2><p>{state}</p><audio controls preload='none' src='data:audio/mpeg;base64,{data}'></audio>"
+            f"<p>{html.escape(row['text'])}</p><small>{html.escape(row['file'])}, {row['start'] / 60:.1f} min</small></section>"
+        )
+    return (
+        "<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>Is this you?</title>"
+        "<style>body{font:18px system-ui;max-width:720px;margin:auto;padding:16px}section{border-top:1px solid #999}audio{width:100%}</style>"
+        "<h1>Is this only you?</h1><p>Write down two kinds of numbers: pieces marked as used where someone else speaks or music plays, "
+        "and pieces marked as left out that are only you.</p>" + "".join(parts)
+    )
+
+
+def mp3(file: Path, start: float, end: float) -> bytes:
+    command = [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-ss",
+        str(start),
+        "-t",
+        str(end - start),
+        "-i",
+        str(file),
+        "-vn",
+        "-ac",
+        "1",
+        "-b:a",
+        "64k",
+        "-f",
+        "mp3",
+        "-",
+    ]
+    return subprocess.run(command, capture_output=True, check=True).stdout
 
 
 def main() -> None:
@@ -228,10 +286,11 @@ def main() -> None:
                     "end": end,
                     "behind": round(behind(part, 16000), 1),
                 }
-                row |= {"like": 0.0, "text": "", "sure": -9.0, "lang": None}
+                row |= {"like": 0.0, "weakest": 0.0, "text": "", "sure": -9.0, "lang": None}
                 if row["behind"] >= QUIET_BEHIND:
-                    row["like"] = round(likeness(ear, part, wanted), 3)
-                if row["like"] >= SAME_VOICE:
+                    whole, weakest = likeness(ear, part, wanted)
+                    row |= {"like": round(whole, 3), "weakest": round(weakest, 3)}
+                if row["like"] >= SAME_VOICE and row["weakest"] >= SAME_VOICE_PART:
                     row["text"], sure = greedy(aligner.scores(part, 16000), aligner.blank, names)
                     row |= {"sure": round(sure, 2), "lang": language_of(row["text"])}
                 found.append(row)
@@ -252,7 +311,11 @@ def main() -> None:
             if row["file"] == name:
                 start = max(0, int((row["start"] - 0.1) * 24000))
                 sf.write(clips / f"{row['id']}.wav", audio[start : int((row["end"] + 0.1) * 24000)], 24000)
+    chosen = to_hear(rows)
+    heard = {row["id"]: mp3(paths[row["file"]], row["start"], row["end"]) for row in chosen}
+    (home / "is_this_you.html").write_text(page(chosen, heard), encoding="utf-8")
     print(report(rows), flush=True)
+    print(f"Listen before training: {home / 'is_this_you.html'}", flush=True)
     if o.codes:
         make_rows(o, home, clips, good, aligner, device)
 
