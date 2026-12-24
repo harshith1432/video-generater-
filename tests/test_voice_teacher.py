@@ -376,3 +376,11 @@ def test_pauses_are_found_between_the_words():
 def test_a_way_of_speaking_is_read_from_its_name():
     assert compare.way_of("untrained at 1.2") == (1.2, "") and compare.way_of("v1/step_00025") == (0.8, "")
     assert compare.way_of("untrained at 0.8 <happy>") == (0.8, "<happy>")
+
+
+def test_the_apps_voices_get_a_complete_order(tmp_path):
+    assert set(voices.MADE_UP) == {"woman_1", "woman_2", "man_1", "man_2"}
+    for voice, language in voices.MADE_UP.values():
+        order = voices.lines_to_say(tmp_path, voice, language, tmp_path)
+        assert order["voice"] == voice and len({line["wav"] for line in order["lines"]}) == 4
+        assert all({"text", "stress", "pause_after"} == set(word) for line in order["lines"] for word in line["words"])
