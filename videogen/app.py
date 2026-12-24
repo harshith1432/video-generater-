@@ -115,7 +115,7 @@ def home() -> None:
         with ui.row().classes("items-end gap-4"):
             chosen = ui.select(choices, value=next(iter(choices)), label="Lesson").classes("w-80")
             language = ui.select({}, label="Language").classes("w-40")
-            speakers = {"": "Built-in voice"} | {name: f"Cloned: {name}" for name in settings.cloned_voices()}
+            speakers = {"": "Built-in voice"} | {name: name.replace("_", " ").capitalize() for name in settings.cloned_voices()}
             speaker = ui.select(speakers, value="", label="Speaker").classes("w-44")
             quality = ui.select(QUALITY, value="draft", label="Quality").classes("w-44")
             silent = ui.checkbox("No voice (picture check)")

@@ -56,3 +56,8 @@ def test_srt_format(tmp_path):
     file = tmp_path / "a.srt"
     subtitles.write_srt([{"start": 1.5, "end": 3723.042, "text": "ಚಂದ್ರ"}], file)
     assert file.read_text(encoding="utf-8") == "1\n00:00:01,500 --> 01:02:03,042\nಚಂದ್ರ\n"
+
+
+def test_a_question_gets_a_longer_pause():
+    assert timeline.line_gap(0.35, "why?") == timeline.line_gap(0.35, 'why?"') == timeline.THINK
+    assert timeline.line_gap(0.35, "so.") < 0.45

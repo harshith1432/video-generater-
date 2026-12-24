@@ -9,11 +9,17 @@ TAIL = 0.35  # from the last word of a step to its end
 LAST = 1.5  # after the last word of the lesson
 SEEN, SEEN_CLOSE = 1.3, 1.9  # the least time to look at the last change of a step, and at one with a zoom
 EXTRA = 0.8  # the most a step may wait for that
+THINK = 0.8  # after a question, before the next line
 QUIET_BEFORE, QUIET_AFTER = 0.06, 0.12  # already in every sound file, see tools/voice_shared.py
 
 
-def line_gap(pause_after: float) -> float:
-    """The silence between two lines. A longer pause in the lesson plan gives a little more, up to 0.55 s."""
+def line_gap(pause_after: float, text: str = "") -> float:
+    """The silence between two lines. A longer pause in the lesson plan gives a little more, up to 0.55 s.
+
+    After a question the voice waits a little longer, as a teacher does, so that the student can think.
+    """
+    if text.rstrip("\"'”’)").endswith("?"):
+        return THINK
     return min(0.3 + 0.3 * pause_after, 0.55)
 
 
@@ -52,7 +58,7 @@ def build_step(step: Step, language: str, spoken: dict[str, dict], last: bool = 
                 "start": round(clock, 3), "end": round(clock + sound["duration"], 3),
             }
         )  # fmt: skip
-        clock += sound["duration"] + line_gap(line.pause_after) - QUIET_BEFORE - QUIET_AFTER
+        clock += sound["duration"] + line_gap(line.pause_after, words[-1]["text"]) - QUIET_BEFORE - QUIET_AFTER
     speech_end = lines[-1]["end"] - QUIET_AFTER
     wait = float(step.params.get("wait", 0))
     beats = [{"time": cues[beat.cue], "cue": beat.cue, "zoom": beat.zoom} for beat in step.beats]
