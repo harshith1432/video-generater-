@@ -28,10 +28,31 @@ class Voice:
 
 VOICES = {
     "en": Voice("voice_kokoro", "af_heart", "en-us", "kokoro"),
+    "hi": Voice("voice_kokoro", "hf_alpha", "hi", "kokoro"),
     "kn": Voice("voice_piper", "kn_IN-google-medium", "kn", "piper"),
 }
-LANGUAGE_NAMES = {"en": "English", "kn": "ಕನ್ನಡ"}
-LANGUAGE_CODES = {"en": "eng", "kn": "kan"}  # three-letter codes for subtitle tracks
+TEACHER_LANGUAGES = ("en", "hi", "kn")
+
+
+def cloned_voices() -> list[str]:
+    """The voices made with tools/voice_teacher on this PC."""
+    return sorted(file.parent.name for file in (home() / "voices" / "teacher" / "voices").glob("*/speaker.pt"))
+
+
+def voice_for(language: str, speaker: str = "") -> Voice:
+    """The built-in voice of a language, or one of the cloned voices."""
+    if speaker:
+        if speaker not in cloned_voices():
+            raise NotInstalled(f"There is no voice called '{speaker}' on this PC. See tools/voice_teacher in the README.")
+        if language in TEACHER_LANGUAGES:
+            return Voice("voice_teacher", speaker, language, "teacher")
+    if language not in VOICES:
+        raise NotInstalled(f"There is no voice for the language '{language}' yet.")
+    return VOICES[language]
+
+
+LANGUAGE_NAMES = {"en": "English", "hi": "हिन्दी", "kn": "ಕನ್ನಡ"}
+LANGUAGE_CODES = {"en": "eng", "hi": "hin", "kn": "kan"}  # three-letter codes for subtitle tracks
 
 
 def tool_python(tool: str) -> Path:

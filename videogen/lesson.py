@@ -13,7 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 SHORT_PAUSE = 0.25  # seconds of silence between the two words
 LONG_PAUSE = 0.5
 
-Delivery = Literal["explain", "stress", "question", "wonder", "calm", "recap"]
+Delivery = Literal["story", "explain", "stress", "question", "wonder", "excited", "thinking", "serious", "calm", "recap"]
+Sound = Literal["none", "pop", "whoosh", "ding", "tick", "sparkle", "thud"]
 Words = dict[str, str]  # language code -> text
 
 
@@ -86,13 +87,27 @@ class Line(Strict):
         return " ".join(word.text for word in self.words(language))
 
 
+class Beat(Strict):
+    """What else happens at a cue: a sound effect, or a zoom to what is changing."""
+
+    cue: str
+    change: str = ""  # what changes in the picture, for the video model
+    zoom: bool = False
+    sound: Sound = "none"
+
+
 class Step(Strict):
     id: str = Field(pattern=r"^[a-z0-9_]+$")
     idea: str
     template: str
     params: dict[str, Any] = {}
     visual_note: str = ""
+    beats: list[Beat] = []
+    own_lines: bool = False  # each language has its own lines, which are not translations of each other
     lines: list[Line] = Field(min_length=1)
+
+    def spoken(self, language: str) -> list[Line]:
+        return [line for line in self.lines if language in line.say]
 
 
 class Question(Strict):
@@ -107,6 +122,7 @@ class Lesson(Strict):
     languages: list[str] = Field(min_length=1)
     title: Words
     goal: Words
+    theme: str = "night_sky"
     not_to_scale: bool = False
     steps: list[Step] = Field(min_length=1)
     quiz: list[Question] = []
@@ -114,7 +130,9 @@ class Lesson(Strict):
     @model_validator(mode="after")
     def check(self) -> "Lesson":
         from videogen.catalog import TEMPLATES
+        from videogen.theme import get
 
+        get(self.theme)  # stops with the list of names when it does not exist
         problems: list[str] = []
         step_ids = [step.id for step in self.steps]
         line_ids = [line.id for step in self.steps for line in step.lines]
@@ -131,13 +149,18 @@ class Lesson(Strict):
                 found: list[str] = []
                 for line in step.lines:
                     if language not in line.say:
+                        if step.own_lines:
+                            continue
                         problems.append(f"{line.id}: the {language} text is missing")
                         continue
                     try:
                         found += [cue for word in line.words(language) for cue in word.cues]
                     except MarkError as error:
                         problems.append(f"{line.id} ({language}): {error}")
+                if step.own_lines and not step.spoken(language):
+                    problems.append(f"{step.id}: there are no {language} lines")
                 cues_by_language[language] = found
+                problems += [f"{step.id} ({language}): no word has the cue {b.cue}" for b in step.beats if b.cue not in found]
                 problems += [
                     f"{step.id} ({language}): the cue {c} is used twice" for c in {c for c in found if found.count(c) > 1}
                 ]
