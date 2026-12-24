@@ -1,0 +1,146 @@
+"""One short lesson part, told by several voices in three languages, on one page to listen to.
+
+python tryout.py --voices woman_1 woman_2 man_1 man_2 --adapter teacher/runs/v1/step_00078
+
+The first voice also reads the plain text without marks and without our training, to hear the difference.
+"""
+
+import argparse
+import base64
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).parent
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+from recordings import marked_words
+from videos import mp3
+from words import PLAYER
+
+# | and || are pauses. The way of talking follows what was measured in natural speech: a pause every five to nine words,
+# a small word such as "so" at the start of a thought, a question, a wait, and then the answer.
+LESSON = {
+    "en": [
+        ("story", "Okay, so imagine this. | You drop an ice cube into a glass of water, || and it *floats*."),
+        ("thinking", "Hmm. | But ice is just water, right? | So why doesn't it *sink*?"),
+        ("explain", "See, when water freezes, | its tiny particles move a little *apart*. | So the same water now takes up *more* space."),
+        ("excited", "And that makes ice *lighter* than the water around it! || That's the whole secret!"),
+    ],
+    "hi": [
+        ("story", "अच्छा, ज़रा सोचो। | तुमने पानी के गिलास में बर्फ़ का टुकड़ा डाला, || और वो *तैरने* लगा।"),
+        ("thinking", "हम्म। | पर बर्फ़ भी तो पानी ही है, ना? | तो फिर वो *डूबती* क्यों नहीं?"),
+        ("explain", "देखो, जब पानी जमता है, | तो उसके छोटे-छोटे कण थोड़ा *दूर* हो जाते हैं। | यानी वही पानी अब *ज़्यादा* जगह लेता है।"),
+        ("excited", "और इसीलिए बर्फ़ पानी से *हल्की* होती है! || बस, यही है पूरा राज़!"),
+    ],
+    "kn": [
+        ("story", "ಸರಿ, ಈಗ ಹೀಗೆ ಯೋಚನೆ ಮಾಡಿ. | ಒಂದು ಲೋಟ ನೀರಿಗೆ ಐಸ್ ಹಾಕ್ತೀರಾ, || ಅದು *ತೇಲುತ್ತೆ*."),
+        ("thinking", "ಹಂ. | ಆದರೆ ಐಸ್ ಕೂಡ ನೀರೇ ಅಲ್ವಾ? | ಹಾಗಾದ್ರೆ ಅದು ಯಾಕೆ *ಮುಳುಗಲ್ಲ*?"),
+        ("explain", "ನೋಡಿ, ನೀರು ಗಟ್ಟಿ ಆದಾಗ, | ಅದರ ಸಣ್ಣ ಸಣ್ಣ ಕಣಗಳು ಸ್ವಲ್ಪ *ದೂರ* ಹೋಗುತ್ತೆ. | ಅಂದರೆ ಅದೇ ನೀರಿಗೆ ಈಗ *ಜಾಸ್ತಿ* ಜಾಗ ಬೇಕು."),
+        ("excited", "ಅದಕ್ಕೇ ಐಸ್ ನೀರಿಗಿಂತ *ಹಗುರ*! || ಇಷ್ಟೇ ಇದರ ಗುಟ್ಟು!"),
+    ],
+}  # fmt: skip
+PLAIN = {
+    "en": "When water freezes, its particles move apart and it takes up more space. Therefore, ice is lighter than water and it floats.",
+    "hi": "पानी जमने पर उसके कण दूर हो जाते हैं और वह अधिक स्थान घेरता है। इसलिए बर्फ़ पानी से हल्की होती है और तैरती है।",
+    "kn": "ನೀರು ಹೆಪ್ಪುಗಟ್ಟಿದಾಗ ಅದರ ಕಣಗಳು ದೂರ ಸರಿಯುತ್ತವೆ ಮತ್ತು ಅದು ಹೆಚ್ಚು ಜಾಗವನ್ನು ಆಕ್ರಮಿಸುತ್ತದೆ. ಆದ್ದರಿಂದ ಮಂಜುಗಡ್ಡೆ ನೀರಿಗಿಂತ ಹಗುರವಾಗಿದ್ದು ತೇಲುತ್ತದೆ.",
+}  # fmt: skip
+LANGUAGES = {"en": "English", "hi": "Hindi", "kn": "Kannada"}
+
+PAGE = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Hear the new voices</title><style>
+body{font:18px/1.5 system-ui;max-width:720px;margin:auto;padding:16px;color:#1c2430;background:#fff}
+section{border-top:1px solid #aab;padding:12px 0}progress{width:50%;margin-left:14px;vertical-align:middle}
+h2{margin:0 0 4px}.row{margin:6px 0}label{margin-right:12px;white-space:nowrap}input[type=radio]{width:20px;height:20px}
+button{font:inherit;padding:10px 18px}textarea{width:100%;height:110px;font:inherit}</style>
+<h1>Hear the new voices</h1><p>The same short lesson in different voices. Give each one 1 to 5: does it sound like a person really talking?</p>
+<main></main><p><label for="note">Anything that sounds wrong?</label><textarea id="note"></textarea></p>
+<p><button id="copy">Copy answers</button> <span role="status"></span></p><textarea id="out" readonly aria-label="Your answers"></textarea>
+<script>const DATA=__DATA__,KEY="tryout-"+DATA.name;let seen={};try{seen=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+const main=document.querySelector("main"),area=document.querySelector("#out"),wrong=document.querySelector("#note"),note=document.querySelector("#copy+span");
+__PLAYER__
+function write(){const all=DATA.groups.flatMap(g=>g.takes);
+area.value=all.filter(t=>seen[t.id]).map(t=>t.id+": "+seen[t.id]).concat(wrong.value?["note: "+wrong.value]:[]).join("\\n");
+note.textContent=all.filter(t=>seen[t.id]).length+" of "+all.length+" done";
+try{localStorage.setItem(KEY,JSON.stringify(seen))}catch(e){}}
+DATA.groups.forEach(g=>{const box=document.createElement("section"),h=document.createElement("h2");h.textContent=g.title;box.append(h);
+g.takes.forEach(t=>{const row=document.createElement("div"),a=document.createElement("button"),bar=document.createElement("progress"),marks=document.createElement("div");
+row.className=marks.className="row";a.type="button";a.textContent="Play";bar.value=0;bar.max=1;a.addEventListener("click",()=>play(t,a,bar));
+row.append(t.language+" ",a,bar);for(let n=1;n<=5;n++){const l=document.createElement("label"),r=document.createElement("input");
+r.type="radio";r.name=t.id;r.checked=seen[t.id]===n;r.addEventListener("change",()=>{seen[t.id]=n;write()});l.append(r," "+n);marks.append(l)}
+box.append(row,marks)});main.append(box)});wrong.addEventListener("input",write);
+document.querySelector("#copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(area.value);note.textContent="Copied"}
+catch(e){area.select();document.execCommand("copy");note.textContent="Copied. If not, copy the text below."}});write()</script></html>"""
+
+
+def spoken_words(line: str, chance: np.random.Generator | None = None) -> list[dict]:
+    """The words of a line with stress and pauses. With `chance`, no two pauses are the same length, as when people talk."""
+    words: list[dict] = []
+    for part in line.replace("||", " ¦ ").replace("|", " ¦¦ ").split():
+        if part in ("¦", "¦¦") and words:
+            words[-1]["text"] += f" {part}"
+        else:
+            words.append({"text": part})
+    out = []
+    marked = marked_words(" ".join(word["text"].split()[0] for word in words))
+    for word, shown in zip(words, marked):
+        long, short = word["text"].endswith(" ¦"), word["text"].endswith(" ¦¦")
+        pause = 0.65 if long else 0.35 if short else 0.0
+        if pause and chance:
+            pause *= float(chance.uniform(0.75, 1.3))
+        out.append(shown | {"pause_after": round(pause, 3)})
+    return out
+
+
+def try_page(name: str, groups: list[dict]) -> str:
+    shown = json.dumps({"name": name, "groups": groups}, ensure_ascii=False).replace("<", "\\u003c")
+    return PAGE.replace("__PLAYER__", PLAYER).replace("__DATA__", shown)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--voices", nargs="+", default=["woman_1", "woman_2", "man_1", "man_2"])
+    ap.add_argument(
+        "--adapter", help="a save below voices, for example teacher/runs/v1/step_00078; without it, the untrained model"
+    )
+    ap.add_argument("--models", type=Path, default=HERE.parent.parent / "data" / "voices" / "teacher")
+    o = ap.parse_args()
+
+    import soundfile as sf
+    import torch
+    from compare import pitch_of
+    from recordings import load
+    from speak import Speaker
+
+    adapter = o.models / "voices" / o.adapter if o.adapter else None
+    if adapter and not (adapter / "done").exists():
+        raise SystemExit(f"{adapter} is not a finished save")
+    out = o.models / "tryout" / (o.adapter or "untrained").replace("/", "_")
+    out.mkdir(parents=True, exist_ok=True)
+
+    def told(voice: str, language: str, trained: Path | None, lines: list[tuple[str, str]], name: str) -> dict:
+        torch.manual_seed(0)
+        speaker, chance, parts = Speaker(o.models, voice, language, trained), np.random.default_rng(0), []
+        for number, (delivery, line) in enumerate(lines):
+            words = spoken_words(line, chance)
+            audio, _ = speaker.speak({"id": f"{name}_{number}", "words": words, "delivery": delivery})
+            parts += [audio, np.zeros(int(chance.uniform(0.35, 0.7) * speaker.rate))]
+        sf.write(out / f"{name}.wav", np.concatenate(parts), speaker.rate)
+        found = load(out / f"{name}.wav", 16000)
+        print(f"{name}: {len(found) / 16000:.1f} s, pitch {np.median(pitch_of(found)):.0f} Hz", flush=True)
+        sound = base64.b64encode(mp3(out / f"{name}.wav", 0, 120)).decode()
+        return {"id": name, "language": LANGUAGES[language], "sound": sound}
+
+    groups = []
+    for voice in o.voices:
+        takes = [told(voice, language, adapter, lines, f"{voice}_{language}") for language, lines in LESSON.items()]
+        groups.append({"title": voice.replace("_", " ").capitalize(), "takes": takes})
+    before = [told(o.voices[0], language, None, [("explain", text)], f"before_{language}") for language, text in PLAIN.items()]
+    groups.append({"title": "For comparison: before, plain reading", "takes": before})
+    (out / "new_voices.html").write_text(try_page(out.name, groups), encoding="utf-8")
+    print(f"Open {out / 'new_voices.html'}")
+
+
+if __name__ == "__main__":
+    main()

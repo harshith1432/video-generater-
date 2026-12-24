@@ -19,8 +19,9 @@ LONGEST = 40  # seconds for one line
 
 
 class Speaker:
-    def __init__(self, model_dir: Path, voice: str, language: str):
-        self.voice, self.language = Voice(model_dir, voice), language
+    def __init__(self, model_dir: Path, voice: str, language: str, adapter: Path | None | str = "chosen"):
+        chosen = Voice(model_dir, voice) if adapter == "chosen" else Voice(model_dir, voice, adapter, trained=bool(adapter))
+        self.voice, self.language = chosen, language
         self.rate = self.voice.rate
         self.doubts = model_dir / "voices" / voice / "doubtful_lines.jsonl"
 
