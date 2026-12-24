@@ -53,6 +53,11 @@ def language(kannada: float, letters: str | None) -> str:
     return letters if kannada < 0.6 and letters in ("en", "hi") else "?"
 
 
+def told(file: str) -> str | None:
+    """The language in the name of a recording made for us, such as hindi_2026-12-24.ogg. Then nobody has to guess it."""
+    return {"english_": "en", "hindi_": "hi", "kannada_": "kn"}.get(file.lower().partition("_")[0] + "_")
+
+
 def stretches(audio: np.ndarray, rate: int) -> list[np.ndarray]:
     """Four seconds each, two seconds apart. Over a whole piece, a change of language would be missed."""
     size, step = 4 * rate, 2 * rate
@@ -142,7 +147,9 @@ def main() -> None:
             return greedy(aligner.scores(part, rate), aligner.blank, names)[0]
 
         langs = []
-        for part in stretches(audio, rate):
+        if name := told(row["file"]):
+            langs = [name]
+        for part in [] if langs else stretches(audio, rate):
             letters = hear(part)
             if len(plain(letters)) >= 8:  # a few letters tell nothing
                 sf.write(home / "stretch.wav", part, rate)
