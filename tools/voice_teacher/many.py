@@ -1,7 +1,8 @@
 """Training data from the natural talk of many people, so that every voice learns how people really speak.
 
 python many.py get        downloads about 23 GB. The Indian recordings need a signed-in account that accepted their terms
-python many.py make       chooses lively, clear clips and turns them into training rows; continues after a stop
+python many.py plan       chooses the clips and shows examples, to be read before the next step
+python many.py make       turns the chosen clips into training rows; continues after a stop
 python train.py --name many --run m1 --epochs 2 --lr 5e-5 --save-every 200
 python compare.py --name many --voice woman_1 --runs m1 --saves 4
 
@@ -64,6 +65,18 @@ def everyday(text: str, lang: str) -> int:
     return sum(bool(re.search(SPOKEN[lang], w)) - bool(re.search(BOOKISH[lang], w)) for w in words)
 
 
+# Kannada and Hindi put the verb last, so a last word like these ends a sentence. Many clips stop in the middle of one.
+LAST = {
+    "kn": r"(?<!^ಮ)(?<!^ಜೊ)(?<!^ಕ)(?<!^ಕಥ)(ತ್ತೆ|ತ್ತದೆ|[ತದ]ೆ|ತ್ತು|ಯ್ತು|ೀನಿ|ೀವಿ|ೇನೆ|ೇವೆ|ಾರೆ|ಾನೆ|ಾಳೆ|ವೆ|ಲ್ಲ|ಲ್ವಾ|ಬೇಕು|ಬೋದು|ಬಹುದು|ಿದ್ರು|ಿದರು|ಿದೆ)$",
+    "hi": r"^(है|हैं|हूँ|हूं|हो|था|थे|थी|थीं|ना|नहीं)$|(ूँगा|ूंगा|ूँगी|ूंगी|ेगा|ेगी|ेंगे|ेंगी|ोगे|ोगी|िए|िये)$",
+}
+
+
+def ending(text: str, lang: str) -> str:
+    """The mark for a text that has none: a full stop only where the sentence is finished."""
+    return "." if lang not in LAST or re.search(LAST[lang], text.split()[-1]) else ","
+
+
 def without_marks(text: str) -> str:
     """The English set marks a filler as {F uh, } and a new start as [ I, + I ]. All of these words were spoken."""
     text = re.sub(r"\{[A-Z] ([^{}]*)\}", r"\1", text or "")
@@ -78,7 +91,9 @@ def number(value) -> float:
 
 
 def choose(rows: list[dict], hours: float) -> list[dict]:
-    """Unscripted clips of a useful length from the livelier half, in mixed order, with a limit for each person.
+    """Unscripted clips of a useful length in mixed order, with a limit for each person.
+
+    First those in everyday words, without the flattest fifth. Then the livelier half of the others, without book language.
 
     The Indian set was already checked for noise and wrong words by its makers.
     """
@@ -87,10 +102,16 @@ def choose(rows: list[dict], hours: float) -> list[dict]:
     ]
     if not fit:
         return []
-    low, high = np.percentile([row["lively"] for row in fit], (50, 97))  # the very top are mistakes in the pitch
-    fit = [row for row in fit if low <= row["lively"] <= high]
+    flat, middle, high = np.percentile([row["lively"] for row in fit], (20, 50, 97))  # the very top are mistakes in the pitch
     random.Random(0).shuffle(fit)
-    fit.sort(key=lambda row: everyday(row["text"], row["lang"]) <= 0)  # clips in everyday words come first
+    daily, others = [], []
+    for row in fit:
+        score = everyday(row["text"], row["lang"])
+        if score > 0 and flat <= row["lively"] <= high:
+            daily.append(row)
+        elif score == 0 and middle <= row["lively"] <= high:
+            others.append(row)
+    fit = daily + others
     out, total, person = [], 0.0, {}
     for row in fit:
         who = row.get("speaker") or row["id"]
@@ -211,7 +232,7 @@ def make(folder: Path, models: Path, only_plan: bool = False) -> None:
                             continue
                         audio = sound_of(batch.column(0)[index].as_py(), RATE)
                         try:
-                            text, sure = teaching_text(aligner, audio, RATE, row["text"])
+                            text, sure = teaching_text(aligner, audio, RATE, row["text"], ending(row["text"], lang))
                         except ValueError:
                             continue
                         if not sure >= CLEAR:
