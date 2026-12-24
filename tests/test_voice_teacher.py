@@ -276,6 +276,9 @@ def test_english_may_have_a_few_odd_stretches():
     ] * 5
     assert words.good({"text": "a", "agree": 0.7, "langs": ["en", "en"]})
     assert not words.good({"text": "a", "agree": 0.7, "langs": ["en", "en", "?"]})
+    assert words.good({"text": "a", "agree": 0.5, "langs": ["kn", "kn"]}) and not words.good(
+        {"text": "a", "agree": 0.5, "langs": ["en"]}
+    )
     assert words.joined("that s it I don t know I m here") == "that's it I don't know I'm here"
 
 
@@ -284,10 +287,10 @@ def test_the_page_to_check_has_every_kind_of_doubt():
     for n in range(60):
         name = ("en", "kn")[n % 2]
         rows.append({"id": f"p{n}", "weakest": 0.8 + (n * 7 % 60) / 1000, "behind": 20 + n, "text": "rough"})
-        done[f"p{n}"] = {"text": "</script> text", "agree": 0.5 if name == "kn" and n > 30 else 0.9, "langs": [name] * 3}
+        done[f"p{n}"] = {"text": "</script> text", "agree": 0.4 if name == "kn" and n > 30 else 0.9, "langs": [name] * 3}
     chosen = words.to_check(rows, done, ["p50", "gone"])
     assert chosen[0]["id"] == "p50" and len({row["id"] for row in chosen}) == len(chosen) == 17
-    assert sum(done[row["id"]]["agree"] == 0.5 for row in chosen) == 5
+    assert sum(done[row["id"]]["agree"] == 0.4 for row in chosen) == 5
     text = words.check_page(chosen, {row["id"]: b"sound" for row in chosen})
     assert text.count("</script>") == 1 and "Copy answers" in text
     script = text.split("<script>")[1]
