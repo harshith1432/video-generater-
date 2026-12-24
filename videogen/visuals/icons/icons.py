@@ -7,6 +7,8 @@ The pictures in svg/ are from Microsoft's Fluent Emoji (MIT licence, see LICENSE
 import ast
 import builtins
 import re
+import shutil
+import tempfile
 from pathlib import Path
 
 import manim as m
@@ -215,7 +217,10 @@ def drawing(name: str) -> m.VGroup:
         if name in OWN:
             _kept[name] = m.VGroup(*OWN[name]())
         else:
-            picture = m.SVGMobject(str(HERE / "svg" / f"{name.replace(' ', '_')}.svg"))
+            # Manim writes a changed copy beside the file and deletes it again. Each drawing gets its own folder, so that
+            # several programs can draw the same thing at once.
+            with tempfile.TemporaryDirectory() as folder:
+                picture = m.SVGMobject(shutil.copy(HERE / "svg" / f"{name.replace(' ', '_')}.svg", folder))
             _kept[name] = m.VGroup(*picture.submobjects)
             if name in DARK:
                 parts = _kept[name].family_members_with_points()
