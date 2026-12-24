@@ -26,6 +26,8 @@ class Lesson(Scene):
         ("An icon: jar and another icon: jar.", 'An Icon("jar") and another Icon("jar").', ["jar"]),
         ("An icon: jar and another icon: ball.", 'An Icon("jar") and another Icon("ball").', ["jar", "ball"]),
         ("An icon: red car drives.", 'An Icon("red car") drives.', ["red car"]),
+        ("An icon: orange car drives.", 'An Icon("orange car") drives.', ["orange car"]),  # an orange is a fruit too
+        ("An icon: orange falls.", 'An Icon("orange") falls.', ["orange"]),
         ("An icon: zorblax appears.", 'An Icon("zorblax") appears.', ["zorblax"]),
     ],
 )
