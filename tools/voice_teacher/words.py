@@ -199,7 +199,7 @@ button{font:inherit;padding:10px 18px}</style>
 let seen={};try{seen=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
 const main=document.querySelector("main"),area=document.querySelector("textarea"),note=document.querySelector("span");
 function write(){const rows=DATA.filter(d=>(seen[d.id]||[]).length);
-area.value=rows.map(d=>d.id+": "+seen[d.id].join(", ")).join("\n");note.textContent=rows.length+" of "+DATA.length+" done";
+area.value=rows.map(d=>d.id+": "+seen[d.id].join(", ")).join("\\n");note.textContent=rows.length+" of "+DATA.length+" done";
 try{localStorage.setItem(KEY,JSON.stringify(seen))}catch(e){}}
 DATA.forEach((d,i)=>{const box=document.createElement("section"),h=document.createElement("h2"),a=document.createElement("audio"),p=document.createElement("p");
 h.textContent=i+1;a.controls=true;a.preload="none";a.src="data:audio/mpeg;base64,"+d.sound;p.textContent=d.text||"(no text)";box.append(h,a,p);
