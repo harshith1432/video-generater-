@@ -1,0 +1,292 @@
+{
+ "format": "script-1",
+ "title": "Python data types",
+ "titles": {
+  "en": "Python data types",
+  "hi": "पाइथन डेटा टाइप्स",
+  "kn": "ಪೈಥಾನ್ ಡೇಟಾ ಟೈಪ್ಸ್"
+ },
+ "theme": "technology",
+ "big_question": "Why does every value in Python have a type?",
+ "scenes": [
+  {
+   "id": "s01",
+   "role": "hook",
+   "tell": "Mixing kinds of things in one jar causes trouble",
+   "show": "Three glass jars stand on a shelf. The first is red.",
+   "beats": [
+    {
+     "change": "The red jar shakes.",
+     "zoom": "",
+     "sound": "thud"
+    },
+    {
+     "change": "A question mark appears over the jars.",
+     "zoom": "",
+     "sound": "pop"
+    }
+   ],
+   "say": {
+    "en": [
+     {
+      "delivery": "story",
+      "say": "Ravi keeps sugar, salt and buttons in jars with no labels. || One morning, he makes tea, and it tastes {b1}*terrible*!"
+     },
+     {
+      "delivery": "thinking",
+      "say": "Hmm, okay. | So {b2}*why* did that happen?"
+     }
+    ],
+    "hi": [
+     {
+      "delivery": "story",
+      "say": "रवि चीनी, नमक और बटन बिना नाम वाले डिब्बों में रखता है। || एक सुबह उसने चाय बनाई, और उसका स्वाद {b1}*बहुत बुरा* था!"
+     },
+     {
+      "delivery": "thinking",
+      "say": "हम्म, अच्छा। | तो ऐसा {b2}*क्यों* हुआ?"
+     }
+    ],
+    "kn": [
+     {
+      "delivery": "story",
+      "say": "ರವಿ ಸಕ್ಕರೆ, ಉಪ್ಪು ಮತ್ತು ಗುಂಡಿಗಳನ್ನು ಹೆಸರಿಲ್ಲದ ಡಬ್ಬಿಗಳಲ್ಲಿ ಇಡುತ್ತಾನೆ. || ಒಂದು ಬೆಳಿಗ್ಗೆ ಅವನು ಚಹಾ ಮಾಡಿದ, ಅದರ ರುಚಿ {b1}*ತುಂಬಾ ಕೆಟ್ಟದಾಗಿತ್ತು*!"
+     },
+     {
+      "delivery": "thinking",
+      "say": "ಹಂ, ಸರಿ. | ಹಾಗಾದರೆ ಹೀಗೆ {b2}*ಯಾಕೆ* ಆಯ್ತು?"
+     }
+    ]
+   },
+   "on_screen": {
+    "en": [
+     "No labels!"
+    ],
+    "hi": [
+     "नाम नहीं!"
+    ],
+    "kn": [
+     "ಹೆಸರಿಲ್ಲ!"
+    ]
+   }
+  },
+  {
+   "id": "s02",
+   "role": "explain",
+   "tell": "Every value has a type",
+   "show": "A label is written above three boxes.",
+   "beats": [
+    {
+     "change": "A box with the number 7 appears, labelled int.",
+     "zoom": "",
+     "sound": "pop"
+    },
+    {
+     "change": "A box with 3.5 appears, labelled float.",
+     "zoom": "",
+     "sound": "pop"
+    },
+    {
+     "change": "A box with hello in quotes appears, labelled str.",
+     "zoom": "string box",
+     "sound": "pop"
+    }
+   ],
+   "say": {
+    "en": [
+     {
+      "delivery": "explain",
+      "say": "Python puts a label on every value. We call that label its *type*."
+     },
+     {
+      "delivery": "explain",
+      "say": "A whole number, like seven, is an {b1}*integer*. A number with a decimal point is a {b2}*float*."
+     },
+     {
+      "delivery": "stress",
+      "say": "And text inside quotes | is a {b3}*string*."
+     }
+    ],
+    "hi": [
+     {
+      "delivery": "explain",
+      "say": "पाइथन हर वैल्यू पर एक लेबल लगाता है। इस लेबल को हम *टाइप* कहते हैं।"
+     },
+     {
+      "delivery": "explain",
+      "say": "सात जैसी पूरी संख्या {b1}*इंटीजर* है। दशमलव वाली संख्या {b2}*फ्लोट* है।"
+     },
+     {
+      "delivery": "stress",
+      "say": "और कोट्स के अंदर लिखा हुआ टेक्स्ट | {b3}*स्ट्रिंग* है।"
+     }
+    ],
+    "kn": [
+     {
+      "delivery": "explain",
+      "say": "ಪೈಥಾನ್ ಪ್ರತಿ ಬೆಲೆಗೂ ಒಂದು ಲೇಬಲ್ ಹಾಕುತ್ತದೆ. ಆ ಲೇಬಲ್ ಅನ್ನು *ಟೈಪ್* ಎನ್ನುತ್ತೇವೆ."
+     },
+     {
+      "delivery": "explain",
+      "say": "ಏಳು ಎಂಬಂತಹ ಪೂರ್ಣ ಸಂಖ್ಯೆ {b1}*ಇಂಟಿಜರ್*. ದಶಮಾಂಶ ಇರುವ ಸಂಖ್ಯೆ {b2}*ಫ್ಲೋಟ್*."
+     },
+     {
+      "delivery": "stress",
+      "say": "ಕೋಟ್ಸ್ ಒಳಗೆ ಇರುವ ಪಠ್ಯ | {b3}*ಸ್ಟ್ರಿಂಗ್*."
+     }
+    ]
+   },
+   "on_screen": {
+    "en": [
+     "int: 7",
+     "float: 3.5",
+     "str: \"hello\""
+    ],
+    "hi": [
+     "int: 7",
+     "float: 3.5",
+     "str: \"hello\""
+    ],
+    "kn": [
+     "int: 7",
+     "float: 3.5",
+     "str: \"hello\""
+    ]
+   }
+  },
+  {
+   "id": "s03",
+   "role": "mistake",
+   "tell": "Adding two strings joins them",
+   "show": "The sum 2 + 3 = 5 is written on the left.",
+   "beats": [
+    {
+     "change": "On the right, the strings '2' and '3' appear with a plus sign.",
+     "zoom": "",
+     "sound": "whoosh"
+    },
+    {
+     "change": "They join into the string '23'.",
+     "zoom": "the joined string",
+     "sound": "ding"
+    }
+   ],
+   "say": {
+    "en": [
+     {
+      "delivery": "explain",
+      "say": "Two plus three makes five. But put quotes around them, | and Python sees {b1}*text*, not numbers."
+     },
+     {
+      "delivery": "excited",
+      "say": "So it joins them, and you get {b2}*twenty three*!"
+     }
+    ],
+    "hi": [
+     {
+      "delivery": "explain",
+      "say": "दो जोड़ तीन, पाँच होता है। लेकिन इन पर कोट्स लगा दो, | तो पाइथन को {b1}*टेक्स्ट* दिखता है, संख्या नहीं।"
+     },
+     {
+      "delivery": "excited",
+      "say": "इसलिए वह उन्हें जोड़कर लिख देता है, और मिलता है {b2}*तेईस*!"
+     }
+    ],
+    "kn": [
+     {
+      "delivery": "explain",
+      "say": "ಎರಡು ಕೂಡಿಸು ಮೂರು, ಐದು ಆಗುತ್ತದೆ. ಆದರೆ ಅವಕ್ಕೆ ಕೋಟ್ಸ್ ಹಾಕಿದರೆ, | ಪೈಥಾನ್‌ಗೆ {b1}*ಪಠ್ಯ* ಕಾಣುತ್ತದೆ, ಸಂಖ್ಯೆ ಅಲ್ಲ."
+     },
+     {
+      "delivery": "excited",
+      "say": "ಆದ್ದರಿಂದ ಅದು ಎರಡನ್ನೂ ಜೋಡಿಸುತ್ತದೆ, ಆಗ ಸಿಗುವುದು {b2}*ಇಪ್ಪತ್ತಮೂರು*!"
+     }
+    ]
+   },
+   "on_screen": {
+    "en": [
+     "2 + 3 = 5",
+     "\"2\" + \"3\" = \"23\""
+    ],
+    "hi": [
+     "2 + 3 = 5",
+     "\"2\" + \"3\" = \"23\""
+    ],
+    "kn": [
+     "2 + 3 = 5",
+     "\"2\" + \"3\" = \"23\""
+    ]
+   }
+  },
+  {
+   "id": "s04",
+   "role": "recap",
+   "tell": "Know the type first",
+   "show": "Three short sentences on cards.",
+   "beats": [
+    {
+     "change": "The first sentence appears.",
+     "sound": "tick"
+    },
+    {
+     "change": "The second sentence appears.",
+     "sound": "tick"
+    },
+    {
+     "change": "The third sentence appears.",
+     "zoom": "third card",
+     "sound": "sparkle"
+    }
+   ],
+   "say": {
+    "en": [
+     {
+      "delivery": "recap",
+      "say": "So remember. | {b1}Every value has a *type*. {b2}The type decides what you can *do* with it."
+     },
+     {
+      "delivery": "calm",
+      "say": "And when something looks strange, {b3}*check the type* first."
+     }
+    ],
+    "hi": [
+     {
+      "delivery": "recap",
+      "say": "तो याद रखो। | {b1}हर वैल्यू का एक *टाइप* होता है। {b2}टाइप तय करता है कि तुम उससे क्या *कर* सकते हो।"
+     },
+     {
+      "delivery": "calm",
+      "say": "और जब कुछ अजीब लगे, {b3}*पहले टाइप देखो*।"
+     }
+    ],
+    "kn": [
+     {
+      "delivery": "recap",
+      "say": "ನೆನಪಿಡಿ. | {b1}ಪ್ರತಿ ಬೆಲೆಗೂ ಒಂದು *ಟೈಪ್* ಇರುತ್ತದೆ. {b2}ಅದರಿಂದ ಏನು *ಮಾಡಬಹುದು* ಎಂದು ಟೈಪ್ ನಿರ್ಧರಿಸುತ್ತದೆ."
+     },
+     {
+      "delivery": "calm",
+      "say": "ಏನಾದರೂ ವಿಚಿತ್ರವಾಗಿ ಕಂಡರೆ, {b3}*ಮೊದಲು ಟೈಪ್ ನೋಡಿ*."
+     }
+    ]
+   },
+   "on_screen": {
+    "en": [
+     "Every value has a type",
+     "The type decides what it can do",
+     "Strange result? Check the type"
+    ],
+    "hi": [
+     "हर वैल्यू का टाइप होता है",
+     "टाइप तय करता है क्या हो सकता है",
+     "अजीब नतीजा? टाइप देखो"
+    ],
+    "kn": [
+     "ಪ್ರತಿ ಬೆಲೆಗೂ ಟೈಪ್ ಇದೆ",
+     "ಏನು ಮಾಡಬಹುದು ಎಂದು ಟೈಪ್ ಹೇಳುತ್ತದೆ",
+     "ವಿಚಿತ್ರ ಉತ್ತರ? ಟೈಪ್ ನೋಡಿ"
+    ]
+   }
+  }
+ ]
+}

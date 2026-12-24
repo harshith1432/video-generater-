@@ -27,6 +27,22 @@ STEP = 0.02  # seconds between two settings of the pitch
 RISE = 0.06  # seconds to reach the height of an important word, so that nothing jumps
 
 
+def feel(delivery: str, language: str) -> str:
+    """What the model is told. In English it does not know surprise, so wonder sounds happy there."""
+    told = FEELINGS.get(delivery, {}).get("feel", "")
+    if language == "en" and told == "<surprise>":
+        return "<happy>" if delivery == "wonder" else ""
+    return told
+
+
+def possible() -> bool:
+    """Whether this PC's ffmpeg can change pace and height."""
+    try:
+        return " rubberband " in subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True).stdout
+    except OSError:
+        return False
+
+
 def curves(length: float, words: list[dict], marks: list[tuple[float, float]], style: dict) -> tuple[np.ndarray, np.ndarray]:
     """For every 20 ms of the line: how many semitones higher, and how many decibels louder."""
     times = np.arange(0, length + STEP, STEP)

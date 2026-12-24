@@ -26,10 +26,11 @@ OPENERS = {
     "सो", "तो", "और", "फिर", "मतलब", "देखो", "अच्छा", "लेकिन", "पर", "यानी",
     "ಸೊ", "ಸೋ", "ಈಗ", "ಮತ್ತು", "ಅಂದರೆ", "ಅಂದ್ರೆ", "ಆದರೆ", "ಸರಿ", "ನೋಡಿ",
 }  # fmt: skip
+LONG = 0.5  # seconds; the || of a lesson
 OPENING = 0.18  # seconds; the pauses in that talk were mostly 0.2 to 0.5
 
 
-def natural_pauses(words: list[dict], line: str) -> list[dict]:
+def natural_pauses(words: list[dict], line: str, openers: bool = True) -> list[dict]:
     """No two pauses are the same length, and some small words that open a thought get a short one after them.
 
     The name of the line decides, so that a line spoken again keeps its pauses.
@@ -41,9 +42,23 @@ def natural_pauses(words: list[dict], line: str) -> list[dict]:
         small = word["text"].lower().strip(PUNCTUATION) in OPENERS
         if pause:
             pause *= chance.uniform(0.8, 1.25)
-        elif opens and small and index < len(words) - 1 and chance.random() < 0.5:
+        elif openers and opens and small and index < len(words) - 1 and chance.random() < 0.5:
             pause = OPENING * chance.uniform(0.8, 1.25)
         out.append(word | {"pause_after": round(pause, 3)})
+    return out
+
+
+def flowing(words: list[dict], delivery: str) -> list[dict]:
+    """Lets a thought run on, as in natural talk, where half as many pauses were measured as in our lessons.
+
+    A short pause stays only where a sentence ends, and before the word that matters in a key idea. Elsewhere the voice
+    makes the small stop that a comma needs, or none. A long pause is always kept.
+    """
+    out = []
+    for word in words:
+        pause = word.get("pause_after", 0.0)
+        ends = word["text"].rstrip("\"'”’)")[-1:] in ".?!।"
+        out.append(word | {"pause_after": pause if pause >= LONG or ends or delivery == "stress" else 0.0})
     return out
 
 
@@ -52,7 +67,10 @@ class Speaker:
         self, model_dir: Path, voice: str, language: str, adapter: Path | None | str = "chosen", expressive: bool = False
     ):
         chosen = Voice(model_dir, voice) if adapter == "chosen" else Voice(model_dir, voice, adapter, trained=bool(adapter))
-        self.voice, self.language, self.expressive = chosen, language, expressive
+        self.voice, self.language = chosen, language
+        self.expressive = expressive and expression.possible()
+        if expressive and not self.expressive:
+            print("This ffmpeg has no rubberband, so the voice speaks without expression.", flush=True)
         self.rate = self.voice.rate
         self.doubts = model_dir / "voices" / voice / "doubtful_lines.jsonl"
 
@@ -65,10 +83,11 @@ class Speaker:
         return expression.lively(pitch_of(audio, self.rate), level[level > level.max() - 35])
 
     def speak(self, line: dict) -> tuple[np.ndarray, list[dict]]:
-        words = natural_pauses(line["words"], line["id"])
+        words = flowing(line["words"], line["delivery"]) if self.expressive else line["words"]
+        words = natural_pauses(words, line["id"], openers=not self.expressive)
         text = prompt(words, line["delivery"], self.voice.learned)
         if self.expressive:
-            feel = expression.FEELINGS.get(line["delivery"], {}).get("feel", "")
+            feel = expression.feel(line["delivery"], self.language)
             text = " ".join([prompt(words, ""), feel]).strip()
         letters = sum(len(word["text"]) for word in words)
         seconds = min(LONGEST, 4 + letters * 0.16)
