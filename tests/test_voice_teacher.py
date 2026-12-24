@@ -13,6 +13,7 @@ import compare
 import listen
 import mio
 import recordings
+import speak
 import talking
 import train
 import tryout
@@ -341,14 +342,16 @@ def test_the_name_of_a_recording_tells_its_language():
     assert words.told("hindi.mp4") is None and words.told("Setu hindi_x.mp4") is None
 
 
-def test_pauses_are_never_the_same_length():
-    words_ = tryout.spoken_words("Okay, *so* look. | And then || it *really floats* here.", np.random.default_rng(0))
-    assert [word["text"] for word in words_] == ["Okay,", "so", "look.", "And", "then", "it", "really", "floats", "here."]
-    assert [word["stress"] for word in words_] == [False, True, False, False, False, False, True, True, False]
-    pauses = [word["pause_after"] for word in words_]
-    assert 0.25 < pauses[2] < 0.47 < pauses[4] < 0.86 and sum(pause > 0 for pause in pauses) == 2
-    for group in tryout.LESSON.values():
-        assert all(any(word["stress"] for word in tryout.spoken_words(line)) for _, line in group)
+def test_pauses_vary_and_follow_small_words():
+    read = tryout.spoken_words("Okay, *so* look. | And then || it *really floats* here.")
+    assert [word["text"] for word in read] == ["Okay,", "so", "look.", "And", "then", "it", "really", "floats", "here."]
+    assert [word["stress"] for word in read] == [False, True, False, False, False, False, True, True, False]
+    assert [word["pause_after"] for word in read] == [0, 0, 0.25, 0, 0.5, 0, 0, 0, 0]
+    many = [speak.natural_pauses(read, f"line {n}") for n in range(40)]
+    assert many[0] == speak.natural_pauses(read, "line 0") and len({line[4]["pause_after"] for line in many}) > 20
+    assert all(0.4 <= line[4]["pause_after"] <= 0.63 for line in many)
+    assert 8 < sum(line[3]["pause_after"] > 0 for line in many) < 32  # after "And", now and then
+    assert not any(line[place]["pause_after"] for line in many for place in (1, 5, 6, 7, 8))
 
 
 def test_a_high_and_a_low_clean_voice_are_chosen():

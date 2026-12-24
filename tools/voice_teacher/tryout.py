@@ -74,8 +74,8 @@ document.querySelector("#copy").addEventListener("click",async()=>{try{await nav
 catch(e){area.select();document.execCommand("copy");note.textContent="Copied. If not, copy the text below."}});write()</script></html>"""
 
 
-def spoken_words(line: str, chance: np.random.Generator | None = None) -> list[dict]:
-    """The words of a line with stress and pauses. With `chance`, no two pauses are the same length, as when people talk."""
+def spoken_words(line: str) -> list[dict]:
+    """The words of a line with stress and pauses, as the app reads them."""
     words: list[dict] = []
     for part in line.replace("||", " ¦ ").replace("|", " ¦¦ ").split():
         if part in ("¦", "¦¦") and words:
@@ -86,10 +86,8 @@ def spoken_words(line: str, chance: np.random.Generator | None = None) -> list[d
     marked = marked_words(" ".join(word["text"].split()[0] for word in words))
     for word, shown in zip(words, marked):
         long, short = word["text"].endswith(" ¦"), word["text"].endswith(" ¦¦")
-        pause = 0.65 if long else 0.35 if short else 0.0
-        if pause and chance:
-            pause *= float(chance.uniform(0.75, 1.3))
-        out.append(shown | {"pause_after": round(pause, 3)})
+        pause = 0.5 if long else 0.25 if short else 0.0
+        out.append(shown | {"pause_after": pause})
     return out
 
 
@@ -121,11 +119,11 @@ def main() -> None:
 
     def told(voice: str, language: str, trained: Path | None, lines: list[tuple[str, str]], name: str) -> dict:
         torch.manual_seed(0)
-        speaker, chance, parts = Speaker(o.models, voice, language, trained), np.random.default_rng(0), []
+        speaker, parts = Speaker(o.models, voice, language, trained), []
         for number, (delivery, line) in enumerate(lines):
-            words = spoken_words(line, chance)
+            words = spoken_words(line)
             audio, _ = speaker.speak({"id": f"{name}_{number}", "words": words, "delivery": delivery})
-            parts += [audio, np.zeros(int(chance.uniform(0.35, 0.7) * speaker.rate))]
+            parts += [audio, np.zeros(int((0.8 if line.endswith("?") else 0.4) * speaker.rate))]
         sf.write(out / f"{name}.wav", np.concatenate(parts), speaker.rate)
         found = load(out / f"{name}.wav", 16000)
         print(f"{name}: {len(found) / 16000:.1f} s, pitch {np.median(pitch_of(found)):.0f} Hz", flush=True)
