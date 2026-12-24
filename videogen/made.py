@@ -165,12 +165,27 @@ def play_scene(job: dict) -> None:
     icons.add_to(space, code)
     exec(compile(code, "made_scene.py", "exec"), space)  # noqa: S102  checked above
 
+    def goes(move) -> bool:
+        inner = getattr(move, "animations", None)
+        return all(map(goes, inner)) if inner else move.is_remover()
+
+    def seen(mob) -> bool:
+        return any(
+            not isinstance(part, manim.VMobject)
+            or part.get_fill_opacity() > 0.05
+            or (part.get_stroke_width() > 0 and part.get_stroke_opacity() > 0.05)
+            for part in mob.family_members_with_points()
+        )
+
     class Timed(space[name]):
         plan: list[dict] | None = None  # None in the measuring run
+
+        stop: int | None = None  # the animation where a last fade to an empty screen starts
 
         def setup(self):
             super().setup()
             self.part, self.count = 0, 0
+            self.leaving, self.stayed = None, False
             self.parts = [{"moving": 0.0, "still": 0.0} for _ in range(len(times) + 1)]
             self.boxes: dict[str, list[float]] = {}
             self.renderer.camera.background = ground
@@ -184,6 +199,7 @@ def play_scene(job: dict) -> None:
             if self.plan:
                 self._fill(self.plan[number - 1]["end"])
             self.part = number
+            self.leaving, self.stayed = None, False
 
         def _fill(self, until: float):
             left = until - self.time
@@ -208,7 +224,13 @@ def play_scene(job: dict) -> None:
                 super().play(*args, **options)
                 return
             self._next()
+            if self.stop and self.count >= self.stop:
+                return
             moves = self.compile_animations(*args, **options)
+            if not all(map(goes, moves)):
+                self.leaving, self.stayed = None, True
+            elif self.leaving is None:
+                self.leaving = self.count
             if self.plan:
                 for move in moves:
                     move.run_time = max(1 / 30, move.run_time * self.plan[self.part]["moving"])
@@ -229,6 +251,13 @@ def play_scene(job: dict) -> None:
                 high = np.max([mob.get_corner(manim.UR) for mob in seen], axis=0)
                 middle, size = (low + high) / 2, high - low
                 self.boxes[f"b{self.part}"] = [round(float(v), 3) for v in (middle[0], middle[1], size[0], size[1])]
+
+        def last_fade(self) -> int | None:
+            """Where the code clears the screen after its last change. The voice still speaks then, so the picture stays.
+
+            A beat that is only a fade was asked for, so it is kept.
+            """
+            return self.leaving if self.stayed and not any(map(seen, self.mobjects)) else None
 
         def wait(self, duration=1.0, stop_condition=None, frozen_frame=None):
             if self.plan:
@@ -251,6 +280,10 @@ def play_scene(job: dict) -> None:
     trial.render()
     if not marked and times:  # share the animations out, now that their number is known
         Timed.total = trial.count
+        trial = Timed()
+        trial.render()
+    Timed.stop = trial.last_fade()
+    if Timed.stop:
         trial = Timed()
         trial.render()
     if not trial.count:

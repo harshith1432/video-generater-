@@ -22,7 +22,8 @@ with open("runs.txt", "a") as f: f.write(" ".join(sys.argv[sys.argv.index("--lan
 """
 VIDEO_MODEL = f"""import argparse, json, pathlib
 ap = argparse.ArgumentParser()
-for name in ("--app-python", "--base", "--adapter", "--data", "--out", "--mode"): ap.add_argument(name)
+for name in ("--app-python", "--base", "--adapter", "--data", "--out", "--mode", "--fonts"): ap.add_argument(name)
+ap.add_argument("--fixer", action="store_true")
 o = ap.parse_args(); out = pathlib.Path(o.out)
 rows = [json.loads(x) for x in open(o.data, encoding="utf-8")]
 code = {SCENE!r}
@@ -31,6 +32,7 @@ result = [dict(id=r["id"], ok=n != 1, faults=["overlap"] if n == 2 else []) for 
 (out / "final.jsonl").write_text("\\n".join(map(json.dumps, good)))
 (out / "final_results.jsonl").write_text("\\n".join(map(json.dumps, result)))
 (out / "mode.txt").write_text(o.mode)
+(out / "fixer.txt").write_text(" ".join([str(o.fixer), pathlib.Path(o.fonts).name]))
 """
 
 
@@ -56,6 +58,7 @@ def test_text_becomes_a_lesson_with_scenes(models):
     codes = json.loads((lessons[0].parent / "scenes.json").read_text(encoding="utf-8"))
     assert list(codes) == ["s01"]  # the second did not run, the third had an overlap, the fourth is a list of points
     assert next(models.glob("work/lesson_1/video_model_*/mode.txt")).read_text() == "repair"
+    assert next(models.glob("work/lesson_1/video_model_*/fixer.txt")).read_text() == "True fonts"
     linked.prepare(text)
     assert (models / "script_model/runs.txt").read_text() == "en;"  # finished work is not done twice
 
