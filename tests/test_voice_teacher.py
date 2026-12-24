@@ -205,14 +205,14 @@ def test_a_short_word_from_someone_else_is_noticed():
     mine = np.zeros(10 * RATE)
     both = mine.copy()
     both[7 * RATE : 8 * RATE] = 1
-    wanted = np.array([1.0, 0.0])
+    wanted = np.array([[1.0, 0.0]])
     assert videos.likeness(Ear(), mine, wanted) == (1.0, 1.0)
     whole, weakest = videos.likeness(Ear(), both, wanted)
-    assert whole >= videos.SAME_VOICE and weakest < videos.SAME_VOICE_PART
+    assert whole >= videos.SAME_VOICE and weakest < videos.SAME_VOICE - videos.SHORT_PART
 
 
 def test_the_listening_page_has_the_doubtful_pieces_and_near_misses():
-    base = {"file": "<a>.mp4", "text": "hello & more", "start": 0, "end": 5}
+    base = {"lang": "en", "file": "<a>.mp4", "text": "hello & more", "start": 0, "end": 5}
     rows = [base | {"id": f"g{n}", "like": 0.95, "weakest": 0.8 + n / 1000, "reason": ""} for n in range(40)]
     rows += [base | {"id": f"b{n}", "like": n / 20, "weakest": 0.1, "reason": "another voice"} for n in range(12)]
     rows.append(base | {"id": "m", "like": 0.0, "weakest": 0.0, "reason": "music or noise"})
@@ -230,3 +230,14 @@ def test_long_lines_can_be_aligned():
         scores[3 * n : 3 * n + 2, letter] = scores[3 * n + 2, 0] = 0.0
     spans, _ = align.viterbi(scores, targets, 0)
     assert spans[-1] == (297, 298)
+
+
+def test_the_limit_follows_the_languages_of_the_sample():
+    def at(*degrees):
+        return np.array([[np.cos(np.radians(d)), np.sin(np.radians(d))] for d in degrees])
+
+    assert videos.limit(at(0, 5, 10)) == videos.SAME_VOICE
+    assert videos.limit(at(0, 5, 40)) == pytest.approx(np.cos(np.radians(35)) - 0.02)
+    assert videos.limit(at(0, 80)) == videos.LOWEST
+    english = {"behind": 40.0, "like": 0.8, "weakest": 0.76, "sure": -0.1, "text": "one two three"}
+    assert videos.judge(english) == "another voice" and videos.judge(english, 0.79) == ""

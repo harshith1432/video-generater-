@@ -30,8 +30,12 @@ sys.path.insert(0, str(HERE))
 MEDIA = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".3gp", ".m4a", ".mp3", ".wav", ".ogg", ".opus", ".flac", ".aac"}
 SHORTEST, LONGEST = 2.5, 14.0  # seconds of one piece
 QUIET_BEHIND = 25.0  # dB between the voice and what is left when it pauses; music or a fan makes this small
-SAME_VOICE = 0.86  # likeness to the sample, from 0 to 1, as the model's makers advise
-SAME_VOICE_PART = 0.80  # the same for the weakest three seconds, which show a second person who says only a few words
+SAME_VOICE = (
+    0.86  # likeness to the sample, up to 1, as the model's makers advise; `limit` lowers it when the sample asks for that
+)
+LOWEST = 0.75  # but never below this
+SHORT_PART = 0.06  # three seconds may be this much less like the sample than a whole piece
+WORTH_READING = 0.6  # below this it is surely someone else, and the words are not written down
 SURE = -0.6  # mean score of the recognised letters
 
 
@@ -156,22 +160,33 @@ class Ear:
         return found / np.linalg.norm(found)
 
 
-def likeness(ear, audio: np.ndarray, wanted: np.ndarray) -> tuple[float, float]:
-    """How much the whole piece is like the sample, and how much its weakest three seconds are."""
-    whole, size, step = float(ear.print_of(audio) @ wanted), 3 * 16000, 24000
+def limit(prints: np.ndarray) -> float:
+    """How alike a piece must be. One person sounds less alike in another language, and the parts of the sample show how much."""
+    alike = prints @ prints.T - 2 * np.eye(len(prints))
+    lowest = float(alike.max(axis=1).min()) if len(prints) > 1 else 1.0
+    return max(LOWEST, min(SAME_VOICE, lowest - 0.02))
+
+
+def likeness(ear, audio: np.ndarray, prints: np.ndarray) -> tuple[float, float]:
+    """How much the whole piece is like the nearest part of the sample, and how much its weakest three seconds are."""
+
+    def match(part: np.ndarray) -> float:
+        return float((prints @ ear.print_of(part)).max())
+
+    whole, size, step = match(audio), 3 * 16000, 24000
     if len(audio) < size + step:
         return whole, whole
     starts = [*range(0, len(audio) - size, step), len(audio) - size]
-    return whole, min(float(ear.print_of(audio[start : start + size]) @ wanted) for start in starts)
+    return whole, min(match(audio[start : start + size]) for start in starts)
 
 
-def judge(row: dict) -> str:
+def judge(row: dict, same: float = SAME_VOICE) -> str:
     """Why a piece is not used. Empty when it is good."""
     if row["behind"] < QUIET_BEHIND:
         return "music or noise"
-    if row["like"] < SAME_VOICE:
+    if row["like"] < same:
         return "another voice"
-    if row["weakest"] < SAME_VOICE_PART:
+    if row["weakest"] < same - SHORT_PART:
         return "perhaps a second voice"
     if row["sure"] < SURE or len(row["text"].split()) < 3:
         return "words not clear"
@@ -186,6 +201,13 @@ def report(rows: list[dict]) -> str:
     lines = [f"Good speech: {sum(good.values()) / 60:.1f} minutes in {sum(not r['reason'] for r in rows)} pieces"]
     lines += [f"  {name}: {seconds / 60:.1f} minutes" for name, seconds in good.most_common()]
     lines += [f"Left out, {name}: {seconds / 60:.1f} minutes" for name, seconds in bad.most_common()]
+    for name in ("en", "hi", "kn"):
+        found = [row["like"] for row in rows if row["lang"] == name]
+        if found:
+            low, middle, high = np.percentile(found, [10, 50, 90])
+            lines.append(
+                f"Likeness of all {name} pieces that were read: lowest tenth {low:.2f}, middle {middle:.2f}, highest tenth {high:.2f}"
+            )
     return "\n".join(lines)
 
 
@@ -206,7 +228,7 @@ def page(rows: list[dict], sound: dict[str, bytes]) -> str:
         data = base64.b64encode(sound[row["id"]]).decode()
         parts.append(
             f"<section><h2>{number}</h2><p>{state}</p><audio controls preload='none' src='data:audio/mpeg;base64,{data}'></audio>"
-            f"<p>{html.escape(row['text'])}</p><small>{html.escape(row['file'])}, {row['start'] / 60:.1f} min</small></section>"
+            f"<p>{html.escape(row['text'])}</p><small>{row['lang'] or ''} {row['like']:.2f}, {html.escape(row['file'])}, {row['start'] / 60:.1f} min</small></section>"
         )
     return (
         "<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>Is this you?</title>"
@@ -251,6 +273,7 @@ def main() -> None:
     ap.add_argument("--name", default="teacher")
     ap.add_argument("--models", type=Path, default=HERE.parent.parent / "data" / "voices" / "teacher")
     ap.add_argument("--codes", action="store_true")
+    ap.add_argument("--match", type=float, help="how alike a piece must be, in place of the limit from the sample")
     ap.add_argument("--cpu", action="store_true")
     o = ap.parse_args()
     device = "cuda" if torch.cuda.is_available() and not o.cpu else "cpu"
@@ -261,10 +284,10 @@ def main() -> None:
     work.mkdir(parents=True, exist_ok=True)
     clips.mkdir(parents=True, exist_ok=True)
 
-    prints = [ear.print_of(part) for part in chunks(load(o.sample, 16000), 16000, 8.0)]
-    wanted = np.mean(prints, axis=0)
-    wanted /= np.linalg.norm(wanted)
-    print("The sample is like itself:", " ".join(f"{float(p @ wanted):.2f}" for p in prints), flush=True)
+    prints = np.array([ear.print_of(part) for part in chunks(load(o.sample, 16000), 16000, 8.0)])
+    same = o.match or limit(prints)
+    print("The parts of the sample are this much alike:", np.round(prints @ prints.T, 2).tolist(), flush=True)
+    print(f"A piece must be at least {same:.2f} like the nearest part", flush=True)
 
     files, rows = unpack(o.folder), []
     for number, file in enumerate(files, 1):
@@ -288,9 +311,9 @@ def main() -> None:
                 }
                 row |= {"like": 0.0, "weakest": 0.0, "text": "", "sure": -9.0, "lang": None}
                 if row["behind"] >= QUIET_BEHIND:
-                    whole, weakest = likeness(ear, part, wanted)
+                    whole, weakest = likeness(ear, part, prints)
                     row |= {"like": round(whole, 3), "weakest": round(weakest, 3)}
-                if row["like"] >= SAME_VOICE and row["weakest"] >= SAME_VOICE_PART:
+                if row["like"] >= WORTH_READING:
                     row["text"], sure = greedy(aligner.scores(part, 16000), aligner.blank, names)
                     row |= {"sure": round(sure, 2), "lang": language_of(row["text"])}
                 found.append(row)
@@ -300,7 +323,7 @@ def main() -> None:
         rows += json.loads(kept.read_text(encoding="utf-8"))
         print(f"{number} of {len(files)}: {file.name}", flush=True)
     for row in rows:
-        row["reason"] = judge(row)
+        row["reason"] = judge(row, same)
     (home / "video_pieces.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
     good = [row for row in rows if not row["reason"]]
 
