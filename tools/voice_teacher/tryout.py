@@ -51,25 +51,26 @@ LANGUAGES = {"en": "English", "hi": "Hindi", "kn": "Kannada"}
 PAGE = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Hear the new voices</title><style>
 body{font:18px/1.5 system-ui;max-width:720px;margin:auto;padding:16px;color:#1c2430;background:#fff}
-section{border-top:1px solid #aab;padding:12px 0}progress{width:50%;margin-left:14px;vertical-align:middle}
-h2{margin:0 0 4px}.row{margin:6px 0}label{margin-right:12px;white-space:nowrap}input[type=radio]{width:20px;height:20px}
-button{font:inherit;padding:10px 18px}textarea{width:100%;height:110px;font:inherit}</style>
-<h1>Hear the new voices</h1><p>The same short lesson in different voices. Give each one 1 to 5: does it sound like a person really talking?</p>
-<main></main><p><label for="note">Anything that sounds wrong?</label><textarea id="note"></textarea></p>
-<p><button id="copy">Copy answers</button> <span role="status"></span></p><textarea id="out" readonly aria-label="Your answers"></textarea>
+section{border-top:1px solid #aab;padding:12px 0}progress{width:45%;margin-left:14px;vertical-align:middle}
+h2{margin:0 0 4px;font-size:1.15rem}.row{margin:6px 0}.row span{display:inline-block;width:5.2em}label{margin-right:16px;white-space:nowrap}
+input{width:20px;height:20px}button{font:inherit;padding:10px 18px}textarea{width:100%;height:100px;font:inherit}</style>
+<h1>Hear the new voices</h1><p>The same short lesson in each voice, about half a minute each. There are three questions at the end.</p>
+<main></main><p><button id="copy">Copy answers</button> <span role="status"></span></p><textarea id="out" readonly aria-label="Your answers"></textarea>
 <script>const DATA=__DATA__,KEY="tryout-"+DATA.name;let seen={};try{seen=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
-const main=document.querySelector("main"),area=document.querySelector("#out"),wrong=document.querySelector("#note"),note=document.querySelector("#copy+span");
+const main=document.querySelector("main"),area=document.querySelector("#out"),note=document.querySelector("#copy+span");
 __PLAYER__
-function write(){const all=DATA.groups.flatMap(g=>g.takes);
-area.value=all.filter(t=>seen[t.id]).map(t=>t.id+": "+seen[t.id]).concat(wrong.value?["note: "+wrong.value]:[]).join("\\n");
-note.textContent=all.filter(t=>seen[t.id]).length+" of "+all.length+" done";
+function write(){area.value=Object.entries(seen).filter(([k,v])=>v.length).map(([k,v])=>k+": "+(Array.isArray(v)?v.join(", "):v)).join("\\n");
 try{localStorage.setItem(KEY,JSON.stringify(seen))}catch(e){}}
-DATA.groups.forEach(g=>{const box=document.createElement("section"),h=document.createElement("h2");h.textContent=g.title;box.append(h);
-g.takes.forEach(t=>{const row=document.createElement("div"),a=document.createElement("button"),bar=document.createElement("progress"),marks=document.createElement("div");
-row.className=marks.className="row";a.type="button";a.textContent="Play";bar.value=0;bar.max=1;a.addEventListener("click",()=>play(t,a,bar));
-row.append(t.language+" ",a,bar);for(let n=1;n<=5;n++){const l=document.createElement("label"),r=document.createElement("input");
-r.type="radio";r.name=t.id;r.checked=seen[t.id]===n;r.addEventListener("change",()=>{seen[t.id]=n;write()});l.append(r," "+n);marks.append(l)}
-box.append(row,marks)});main.append(box)});wrong.addEventListener("input",write);
+function part(title){const box=document.createElement("section"),h=document.createElement("h2");h.textContent=title;box.append(h);main.append(box);return box}
+DATA.groups.forEach(g=>{const box=part(g.title);g.takes.forEach(t=>{const row=document.createElement("div"),name=document.createElement("span"),
+a=document.createElement("button"),bar=document.createElement("progress");row.className="row";name.textContent=t.language;a.type="button";a.textContent="Play";
+bar.value=0;bar.max=1;a.addEventListener("click",()=>play(t,a,bar));row.append(name,a,bar);box.append(row)})});
+function ask(title,key,choices){const box=part(title);choices.forEach(c=>{const l=document.createElement("label"),i=document.createElement("input");i.type="checkbox";
+i.checked=(seen[key]||[]).includes(c);i.addEventListener("change",()=>{seen[key]=(seen[key]||[]).filter(x=>x!==c).concat(i.checked?[c]:[]);write()});l.append(i," "+c);box.append(l)})}
+ask("1. Which voices do you like?","like",[...DATA.groups.filter(g=>g.voice).map(g=>g.title),"None"]);
+ask("2. Which languages sound like a real person?","human",[...new Set(DATA.groups.flatMap(g=>g.takes.map(t=>t.language))),"None"]);
+const last=part("3. What sounds wrong or like a machine?"),words=document.createElement("textarea");words.value=seen.wrong||"";
+words.setAttribute("aria-label","What sounds wrong");words.addEventListener("input",()=>{seen.wrong=words.value;write()});last.append(words);
 document.querySelector("#copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(area.value);note.textContent="Copied"}
 catch(e){area.select();document.execCommand("copy");note.textContent="Copied. If not, copy the text below."}});write()</script></html>"""
 
@@ -133,7 +134,7 @@ def main() -> None:
     groups = []
     for voice in o.voices:
         takes = [told(voice, language, adapter, lines, f"{voice}_{language}") for language, lines in LESSON.items()]
-        groups.append({"title": voice.replace("_", " ").capitalize(), "takes": takes})
+        groups.append({"title": voice.replace("_", " ").capitalize(), "voice": True, "takes": takes})
     before = [told(o.voices[0], language, None, [("explain", text)], f"before_{language}") for language, text in PLAIN.items()]
     groups.append({"title": "For comparison: before, plain reading", "takes": before})
     (out / "new_voices.html").write_text(try_page(out.name, groups), encoding="utf-8")
