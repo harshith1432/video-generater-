@@ -1,6 +1,7 @@
 """Makes the finished videos of a lesson: voice, then pictures, then joining and checks."""
 
 import json
+import os
 import subprocess
 from collections.abc import Callable
 from contextlib import contextmanager
@@ -32,8 +33,29 @@ def making_video():
         mark.unlink(missing_ok=True)
 
 
+@contextmanager
+def only_build(work: Path):
+    """One build at a time for a lesson: two would mix their sound files. Windows and Linux free the lock when a build dies."""
+    work.mkdir(parents=True, exist_ok=True)
+    with (work / "build.lock").open("a+b") as file:
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                file.seek(0)
+                msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise RuntimeError("This lesson is already being made. Wait until that video is finished.") from None
+        yield
+
+
 def build(*args, **options) -> list[Result]:
-    with making_video():
+    lesson_file = args[0] if args else options["lesson_file"]
+    with only_build(settings.home() / "work" / load_lesson(lesson_file).id), making_video():
         return _build(*args, **options)
 
 

@@ -30,6 +30,10 @@ def narration(steps: list[dict], path: Path) -> None:
                 if (sound.getframerate(), sound.getnchannels(), sound.getsampwidth()) != (rate, 1, 2):
                     raise RuntimeError(f"The sound of {line['id']} has a different format from the other lines")
                 sounds.append((step["start"] + line["start"], np.frombuffer(sound.readframes(sound.getnframes()), np.int16)))
+    names = [line["id"] for step in steps for line in step["lines"]]
+    for (start, samples), (later, _), name in zip(sounds, sounds[1:], names):
+        if start + len(samples) / rate > later + 0.02:
+            raise RuntimeError(f"The sound of {name} runs into the next line. Make the video again.")
     whole = np.zeros(round((steps[-1]["start"] + steps[-1]["duration"]) * rate), np.int32)
     for start, samples in sounds:
         at = round(start * rate)

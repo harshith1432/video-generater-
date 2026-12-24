@@ -33,7 +33,7 @@
      "delivery": "wonder",
      "say": {
       "en": "Some nights, the Moon is {full}*big and round*. | Some nights, it is only a {thin}*thin curve*.",
-      "kn": "ಕೆಲವು ರಾತ್ರಿ, ಚಂದ್ರ {full}*ದುಂಡಗೆ* ಕಾಣ್ತಾನೆ. | ಕೆಲವು ರಾತ್ರಿ, {thin}*ತೆಳುವಾದ ಗೆರೆಯಂತೆ* ಕಾಣ್ತಾನೆ."
+      "kn": "ಕೆಲವು ರಾತ್ರಿ, ಚಂದ್ರ {full}*ದುಂಡಗೆ* ಕಾಣುತ್ತಾನೆ. | ಕೆಲವು ರಾತ್ರಿ, {thin}*ತೆಳುವಾದ ಗೆರೆಯಂತೆ* ಕಾಣುತ್ತಾನೆ."
      }
     },
     {
@@ -41,7 +41,7 @@
      "delivery": "question",
      "say": {
       "en": "And some nights, {gone}you cannot see it *at all*. || {title}So what is *changing*?",
-      "kn": "ಇನ್ನು ಕೆಲವು ರಾತ್ರಿ, {gone}ಅವನು ಕಾಣೋದೇ *ಇಲ್ಲ*. || {title}ಹಾಗಾದ್ರೆ, *ಏನು* ಬದಲಾಗ್ತಿದೆ?"
+      "kn": "ಇನ್ನು ಕೆಲವು ರಾತ್ರಿ, {gone}ಅವನು ಕಾಣುವುದೇ *ಇಲ್ಲ*. || {title}ಹಾಗಾದರೆ, *ಏನು* ಬದಲಾಗುತ್ತಿದೆ?"
      },
      "pause_after": 1.0
     }
@@ -82,7 +82,7 @@
      "delivery": "explain",
      "say": {
       "en": "Two words will help us. | {term1}An *orbit* is the path the Moon takes around the Earth.",
-      "kn": "ಎರಡು ಪದಗಳನ್ನ ತಿಳ್ಕೊಳ್ಳೋಣ. | {term1}*ಕಕ್ಷೆ* ಅಂದ್ರೆ ಚಂದ್ರ ಭೂಮಿಯನ್ನ ಸುತ್ತೋ ದಾರಿ."
+      "kn": "ಎರಡು ಪದಗಳನ್ನು ತಿಳಿಯೋಣ. | {term1}*ಕಕ್ಷೆ* ಎಂದರೆ ಚಂದ್ರ ಭೂಮಿಯನ್ನು ಸುತ್ತುವ ದಾರಿ."
      }
     },
     {
@@ -90,7 +90,7 @@
      "delivery": "explain",
      "say": {
       "en": "{term2}A *phase* is the shape of the bright part we see.",
-      "kn": "{term2}*ಚಂದ್ರನ ಕಲೆ* ಅಂದ್ರೆ ನಮ್ಗೆ ಕಾಣೋ ಬೆಳಗಿದ ಭಾಗದ ಆಕಾರ."
+      "kn": "{term2}*ಚಂದ್ರನ ಕಲೆ* ಎಂದರೆ ನಮಗೆ ಕಾಣುವ ಬೆಳಗಿದ ಭಾಗದ ಆಕಾರ."
      },
      "pause_after": 0.6
     }
@@ -108,7 +108,7 @@
      "delivery": "explain",
      "say": {
       "en": "The Moon makes *no light* of its own. It shines because the Sun lights it.",
-      "kn": "ಚಂದ್ರನಿಗೆ *ಸ್ವಂತ ಬೆಳಕಿಲ್ಲ*. ಸೂರ್ಯನ ಬೆಳಕು ಬಿದ್ದಾಗ ಅವನು ಹೊಳೀತಾನೆ."
+      "kn": "ಚಂದ್ರನಿಗೆ *ಸ್ವಂತ ಬೆಳಕಿಲ್ಲ*. ಸೂರ್ಯನ ಬೆಳಕು ಬಿದ್ದಾಗ ಅವನು ಹೊಳೆಯುತ್ತಾನೆ."
      }
     },
     {
@@ -116,7 +116,7 @@
      "delivery": "explain",
      "say": {
       "en": "So {lit}*one half* is bright, | and {dark}the other half is dark.",
-      "kn": "ಹಾಗಾಗಿ {lit}*ಅರ್ಧ ಭಾಗ* ಬೆಳಗಿರುತ್ತೆ, | {dark}ಇನ್ನರ್ಧ ಭಾಗ ಕತ್ತಲಾಗಿರುತ್ತೆ."
+      "kn": "ಹಾಗಾಗಿ {lit}*ಅರ್ಧ ಭಾಗ* ಬೆಳಗಿರುತ್ತದೆ, | {dark}ಇನ್ನರ್ಧ ಭಾಗ ಕತ್ತಲಾಗಿರುತ್ತದೆ."
      }
     },
     {
@@ -124,7 +124,7 @@
      "delivery": "stress",
      "say": {
       "en": "{rotate}Remember this. || *Half* of the Moon is | *always* lit.",
-      "kn": "{rotate}ಇದನ್ನ ನೆನಪಿಡಿ. || ಚಂದ್ರನ *ಅರ್ಧ ಭಾಗ* | *ಯಾವಾಗಲೂ* ಬೆಳಗಿರುತ್ತೆ."
+      "kn": "{rotate}ಇದನ್ನು ನೆನಪಿಡಿ. || ಚಂದ್ರನ *ಅರ್ಧ ಭಾಗ* | *ಯಾವಾಗಲೂ* ಬೆಳಗಿರುತ್ತದೆ."
      },
      "pause_after": 1.0
     }
@@ -145,7 +145,7 @@
      "delivery": "explain",
      "say": {
       "en": "Now let us look from *above*. {sun}The Sun is far away, on this side. | {move}The Moon goes around the Earth about *once a month*.",
-      "kn": "ಈಗ *ಮೇಲಿನಿಂದ* ನೋಡೋಣ. {sun}ಸೂರ್ಯ ಈ ಕಡೆ, ತುಂಬಾ ದೂರದಲ್ಲಿದ್ದಾನೆ. | {move}ಚಂದ್ರ ಸುಮಾರು *ತಿಂಗಳಿಗೊಮ್ಮೆ* ಭೂಮಿಯನ್ನ ಸುತ್ತುತ್ತಾನೆ."
+      "kn": "ಈಗ *ಮೇಲಿನಿಂದ* ನೋಡೋಣ. {sun}ಸೂರ್ಯ ಈ ಕಡೆ, ಬಹಳ ದೂರದಲ್ಲಿದ್ದಾನೆ. | {move}ಚಂದ್ರ ಸುಮಾರು *ತಿಂಗಳಿಗೊಮ್ಮೆ* ಭೂಮಿಯನ್ನು ಸುತ್ತುತ್ತಾನೆ."
      }
     },
     {
@@ -153,7 +153,7 @@
      "delivery": "stress",
      "say": {
       "en": "As it moves, {sight}we see its bright half | from a *different side*. || {lit}*That* is what changes.",
-      "kn": "ಅವನು ಮುಂದೆ ಹೋದ ಹಾಗೆ, {sight}ಅವನ ಬೆಳಗಿದ ಭಾಗ ನಮ್ಗೆ | *ಬೇರೆ ಬೇರೆ ಕಡೆಯಿಂದ* ಕಾಣುತ್ತೆ. || {lit}ಬದಲಾಗೋದು *ಇದೇ*."
+      "kn": "ಅವನು ಚಲಿಸಿದಂತೆ, {sight}ಅವನ ಬೆಳಗಿದ ಭಾಗ ನಮಗೆ | *ಬೇರೆ ಬೇರೆ ಕಡೆಯಿಂದ* ಕಾಣುತ್ತದೆ. || {lit}ಬದಲಾಗುವುದು *ಇದೇ*."
      },
      "pause_after": 0.8
     }
@@ -174,7 +174,7 @@
      "delivery": "explain",
      "say": {
       "en": "When the Moon is on the *Sun's side*, {view}its bright half faces *away* from us. || {compare}We cannot see it. This is | *new moon*.",
-      "kn": "ಚಂದ್ರ *ಸೂರ್ಯನ ಕಡೆ* ಇದ್ದಾಗ, {view}ಅವನ ಬೆಳಗಿದ ಭಾಗ *ಆ ಕಡೆಗೆ* ಇರುತ್ತೆ. || {compare}ನಮ್ಗೆ ಅದು ಕಾಣಲ್ಲ. ಇದೇ | *ಅಮಾವಾಸ್ಯೆ*."
+      "kn": "ಚಂದ್ರ *ಸೂರ್ಯನ ಕಡೆ* ಇದ್ದಾಗ, {view}ಅವನ ಬೆಳಗಿದ ಭಾಗ *ಆ ಕಡೆಗೆ* ಇರುತ್ತದೆ. || {compare}ನಮಗೆ ಅದು ಕಾಣುವುದಿಲ್ಲ. ಇದೇ | *ಅಮಾವಾಸ್ಯೆ*."
      },
      "pause_after": 0.6
     }
@@ -195,7 +195,7 @@
      "delivery": "explain",
      "say": {
       "en": "{move}A few days later, the Moon has moved a little. {view}Now we see a *thin slice* of the bright half. {compare}This is a | *crescent*.",
-      "kn": "{move}ಕೆಲವು ದಿನ ಆದ್ಮೇಲೆ, ಚಂದ್ರ ಸ್ವಲ್ಪ ಮುಂದೆ ಹೋಗಿದ್ದಾನೆ. {view}ಇವಾಗ ಬೆಳಗಿದ ಭಾಗದ *ತೆಳುವಾದ ಅಂಚು* ಕಾಣುತ್ತೆ. {compare}ಇದು | *ಬಾಲಚಂದ್ರ*."
+      "kn": "{move}ಕೆಲವು ದಿನಗಳ ನಂತರ, ಚಂದ್ರ ಸ್ವಲ್ಪ ಮುಂದೆ ಹೋಗಿದ್ದಾನೆ. {view}ಈಗ ಬೆಳಗಿದ ಭಾಗದ *ತೆಳುವಾದ ಅಂಚು* ಕಾಣುತ್ತದೆ. {compare}ಇದು | *ಬಾಲಚಂದ್ರ*."
      },
      "pause_after": 0.6
     }
@@ -216,7 +216,7 @@
      "delivery": "explain",
      "say": {
       "en": "{move}After about *one week*, {view}half of the Moon's face looks bright. {compare}This is | *first quarter*, because the Moon has gone a quarter of the way around.",
-      "kn": "{move}ಸುಮಾರು *ಒಂದು ವಾರ* ಆದ್ಮೇಲೆ, {view}ಚಂದ್ರನ ಮುಖದ ಅರ್ಧ ಭಾಗ ಬೆಳಗಿ ಕಾಣುತ್ತೆ. {compare}ಇದು | *ಮೊದಲ ಪಾದ*, ಯಾಕಂದ್ರೆ ಚಂದ್ರ ಕಾಲು ಸುತ್ತು ಮುಗಿಸಿದ್ದಾನೆ."
+      "kn": "{move}ಸುಮಾರು *ಒಂದು ವಾರದ* ನಂತರ, {view}ಚಂದ್ರನ ಮುಖದ ಅರ್ಧ ಭಾಗ ಬೆಳಗಿ ಕಾಣುತ್ತದೆ. {compare}ಇದು | *ಮೊದಲ ಪಾದ*, ಏಕೆಂದರೆ ಚಂದ್ರ ಕಾಲು ಸುತ್ತು ಮುಗಿಸಿದ್ದಾನೆ."
      },
      "pause_after": 0.6
     }
@@ -241,7 +241,7 @@
      "delivery": "question",
      "say": {
       "en": "Now *you* think. | {think}When the Moon is on the side | *opposite* the Sun, how much of its bright half will we see?",
-      "kn": "ಇವಾಗ *ನೀವು* ಯೋಚ್ನೆ ಮಾಡಿ. | {think}ಚಂದ್ರ ಸೂರ್ಯನ | *ಎದುರು ಕಡೆ* ಇದ್ದಾಗ, ಅವನ ಬೆಳಗಿದ ಭಾಗ ನಮ್ಗೆ ಎಷ್ಟು ಕಾಣುತ್ತೆ?"
+      "kn": "ಈಗ *ನೀವು* ಯೋಚಿಸಿ. | {think}ಚಂದ್ರ ಸೂರ್ಯನ | *ಎದುರು ಕಡೆ* ಇದ್ದಾಗ, ಅವನ ಬೆಳಗಿದ ಭಾಗ ನಮಗೆ ಎಷ್ಟು ಕಾಣುತ್ತದೆ?"
      }
     }
    ]
@@ -261,7 +261,7 @@
      "delivery": "wonder",
      "say": {
       "en": "{move}*All* of it! || {view}The whole bright half faces us. {compare}This is | *full moon*, about two weeks after new moon.",
-      "kn": "{move}*ಪೂರ್ತಿಯಾಗಿ*! || {view}ಬೆಳಗಿದ ಭಾಗ ಎಲ್ಲಾ ನಮ್ಮ ಕಡೆಗಿದೆ. {compare}ಇದೇ | *ಹುಣ್ಣಿಮೆ*. ಇದು ಅಮಾವಾಸ್ಯೆಯಾದ ಸುಮಾರು ಎರಡು ವಾರಗಳಿಗೆ ಬರುತ್ತೆ."
+      "kn": "{move}*ಪೂರ್ತಿಯಾಗಿ*! || {view}ಬೆಳಗಿದ ಭಾಗವೆಲ್ಲ ನಮ್ಮ ಕಡೆಗಿದೆ. {compare}ಇದೇ | *ಹುಣ್ಣಿಮೆ*. ಇದು ಅಮಾವಾಸ್ಯೆಯಾದ ಸುಮಾರು ಎರಡು ವಾರಗಳಿಗೆ ಬರುತ್ತದೆ."
      },
      "pause_after": 1.0
     }
@@ -279,7 +279,7 @@
      "delivery": "calm",
      "say": {
       "en": "From {p1}new moon, the {p2}bright part *grows* {p3}night {p4}by night, until {p5}full moon. | Then it {p6}*shrinks*, {p7}night {p8}by night, until it is new moon again.",
-      "kn": "{p1}ಅಮಾವಾಸ್ಯೆಯಿಂದ {p2}ಬೆಳಗಿದ ಭಾಗ {p3}ದಿನೇ {p4}ದಿನೇ *ಬೆಳೆದು*, {p5}ಹುಣ್ಣಿಮೆ ಆಗುತ್ತೆ. | ಆಮೇಲೆ {p6}ಅದು {p7}ದಿನೇ {p8}ದಿನೇ *ಕಡಿಮೆಯಾಗಿ*, ಮತ್ತೆ ಅಮಾವಾಸ್ಯೆ ಬರುತ್ತೆ."
+      "kn": "{p1}ಅಮಾವಾಸ್ಯೆಯಿಂದ {p2}ಬೆಳಗಿದ ಭಾಗ {p3}ದಿನೇ {p4}ದಿನೇ *ಬೆಳೆದು*, {p5}ಹುಣ್ಣಿಮೆ ಆಗುತ್ತದೆ. | ನಂತರ {p6}ಅದು {p7}ದಿನೇ {p8}ದಿನೇ *ಕಡಿಮೆಯಾಗಿ*, ಮತ್ತೆ ಅಮಾವಾಸ್ಯೆ ಬರುತ್ತದೆ."
      }
     },
     {
@@ -314,7 +314,7 @@
      "delivery": "stress",
      "say": {
       "en": "{wrong}Many people think the Earth's *shadow* makes the phases. || {cross}It does | *not*. {right}Phases depend on how much of the bright half we see.",
-      "kn": "{wrong}ಭೂಮಿಯ *ನೆರಳಿನಿಂದ* ಹೀಗಾಗುತ್ತೆ ಅಂತ ತುಂಬಾ ಜನ ಅಂದ್ಕೊಂಡಿದ್ದಾರೆ. || {cross}ಅದು | *ತಪ್ಪು*. {right}ಬೆಳಗಿದ ಭಾಗ ನಮ್ಗೆ ಎಷ್ಟು ಕಾಣುತ್ತೆ ಅನ್ನೋದೇ ಕಾರಣ."
+      "kn": "{wrong}ಭೂಮಿಯ *ನೆರಳಿನಿಂದ* ಹೀಗಾಗುತ್ತದೆ ಎಂದು ಹಲವರು ಭಾವಿಸುತ್ತಾರೆ. || {cross}ಅದು | *ತಪ್ಪು*. {right}ಬೆಳಗಿದ ಭಾಗ ನಮಗೆ ಎಷ್ಟು ಕಾಣುತ್ತದೆ ಎಂಬುದೇ ಕಾರಣ."
      },
      "pause_after": 0.5
     }
@@ -334,7 +334,7 @@
      "delivery": "explain",
      "say": {
       "en": "{miss}In most months, the shadow *misses* the Moon. {hit}When it does fall on the Moon, we get a | *lunar eclipse*.",
-      "kn": "{miss}ತುಂಬಾ ತಿಂಗಳುಗಳಲ್ಲಿ, ಆ ನೆರಳು ಚಂದ್ರನ ಮೇಲೆ *ಬೀಳಲ್ಲ*. {hit}ಅದು ಬಿದ್ದಾಗ ಆಗೋದೇ | *ಚಂದ್ರಗ್ರಹಣ*."
+      "kn": "{miss}ಹೆಚ್ಚಿನ ತಿಂಗಳುಗಳಲ್ಲಿ, ಆ ನೆರಳು ಚಂದ್ರನ ಮೇಲೆ *ಬೀಳುವುದಿಲ್ಲ*. {hit}ಅದು ಬಿದ್ದಾಗ ಆಗುವುದೇ | *ಚಂದ್ರಗ್ರಹಣ*."
      },
      "pause_after": 0.6
     }
@@ -352,7 +352,7 @@
      "delivery": "calm",
      "say": {
       "en": "Try this at home. In a dark room, {lamp}stand facing a lamp. {ball}Hold up a ball, *a little above* your head.",
-      "kn": "ಮನೆಯಲ್ಲಿ ಮಾಡಿ ನೋಡಿ. ಕತ್ತಲೆ ಕೋಣೆಯಲ್ಲಿ, {lamp}ಒಂದು ದೀಪದ ಕಡೆ ಮುಖ ಮಾಡಿ ನಿಲ್ಲಿ. {ball}ಒಂದು ಚೆಂಡನ್ನ ತಲೆಗಿಂತ *ಸ್ವಲ್ಪ ಮೇಲೆ* ಹಿಡಿಯಿರಿ."
+      "kn": "ಮನೆಯಲ್ಲಿ ಮಾಡಿ ನೋಡಿ. ಕತ್ತಲೆ ಕೋಣೆಯಲ್ಲಿ, {lamp}ಒಂದು ದೀಪದ ಕಡೆ ಮುಖ ಮಾಡಿ ನಿಲ್ಲಿ. {ball}ಒಂದು ಚೆಂಡನ್ನು ತಲೆಗಿಂತ *ಸ್ವಲ್ಪ ಮೇಲೆ* ಹಿಡಿಯಿರಿ."
      }
     },
     {
@@ -360,7 +360,7 @@
      "delivery": "wonder",
      "say": {
       "en": "{turn}Turn slowly to your left, and watch the phases appear | *on the ball*!",
-      "kn": "{turn}ನಿಧಾನವಾಗಿ ಎಡಕ್ಕೆ ತಿರುಗಿ. | *ಚೆಂಡಿನ ಮೇಲೆ* ಚಂದ್ರನ ಕಲೆಗಳು ಕಾಣ್ತವೆ!"
+      "kn": "{turn}ನಿಧಾನವಾಗಿ ಎಡಕ್ಕೆ ತಿರುಗಿ. | *ಚೆಂಡಿನ ಮೇಲೆ* ಚಂದ್ರನ ಕಲೆಗಳು ಕಾಣುತ್ತವೆ!"
      },
      "pause_after": 0.8
     }
@@ -393,7 +393,7 @@
      "delivery": "recap",
      "say": {
       "en": "So, {r1}the Moon does *not* change its shape. {r2}Half of it is *always* lit. | {r3}What changes is | *how much* of that half we see.",
-      "kn": "ಹಾಗಾದ್ರೆ, {r1}ಚಂದ್ರನ ನಿಜವಾದ ಆಕಾರ *ಬದಲಾಗಲ್ಲ*. {r2}ಅವನ ಅರ್ಧ ಭಾಗ *ಯಾವಾಗಲೂ* ಬೆಳಗಿರುತ್ತೆ. | {r3}ಆ ಭಾಗ ನಮ್ಗೆ | *ಎಷ್ಟು ಕಾಣುತ್ತೆ* ಅನ್ನೋದು ಬದಲಾಗುತ್ತೆ."
+      "kn": "ಹಾಗಾದರೆ, {r1}ಚಂದ್ರನ ನಿಜವಾದ ಆಕಾರ *ಬದಲಾಗುವುದಿಲ್ಲ*. {r2}ಅವನ ಅರ್ಧ ಭಾಗ *ಯಾವಾಗಲೂ* ಬೆಳಗಿರುತ್ತದೆ. | {r3}ಆ ಭಾಗ ನಮಗೆ | *ಎಷ್ಟು ಕಾಣುತ್ತದೆ* ಎಂಬುದು ಬದಲಾಗುತ್ತದೆ."
      }
     },
     {
@@ -401,7 +401,7 @@
      "delivery": "question",
      "say": {
       "en": "Look up tonight. || Which phase do | *you* see?",
-      "kn": "ಇವತ್ತು ರಾತ್ರಿ ಆಕಾಶ ನೋಡಿ. || *ನಿಮ್ಗೆ* ಯಾವ ಕಲೆ ಕಾಣುತ್ತೆ?"
+      "kn": "ಇಂದು ರಾತ್ರಿ ಆಕಾಶ ನೋಡಿ. || *ನಿಮಗೆ* ಯಾವ ಕಲೆ ಕಾಣುತ್ತದೆ?"
      },
      "pause_after": 1.5
     }
