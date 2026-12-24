@@ -3,16 +3,18 @@
 #   run.ps1 clone -Source sample.ogg        a first clone from a short sample
 #   run.ps1 listen                          hear the clone in English, Hindi and Kannada
 #   run.ps1 data -Source folder             training data from the recordings of lines\*.txt
+#   run.ps1 videos -Source folder -Sample sample.ogg [-Cpu] [-Codes]     your speech from your own videos
 #   run.ps1 train                           a short test, then the training
 #   run.ps1 listen -Run v1                  blind test of the untrained and trained versions
 #   run.ps1 choose -Run v1/step_00150       use this version in the videos
 param(
-    [Parameter(Mandatory)][ValidateSet('prepare', 'clone', 'data', 'train', 'listen', 'choose')][string]$Step,
-    [string]$Source, [string]$Name = 'teacher', [string]$Run
+    [Parameter(Mandatory)][ValidateSet('prepare', 'clone', 'data', 'videos', 'train', 'listen', 'choose')][string]$Step,
+    [string]$Source, [string]$Name = 'teacher', [string]$Run, [string]$Sample, [switch]$Cpu, [switch]$Codes
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 if ($Source) { $Source = (Resolve-Path $Source).Path }
+if ($Sample) { $Sample = (Resolve-Path $Sample).Path }
 Set-Location $PSScriptRoot
 $env:PYTHONUTF8 = '1'
 $models = [IO.Path]::GetFullPath("$PSScriptRoot\..\..\data\voices\teacher")
@@ -33,10 +35,17 @@ switch ($Step) {
         Get-Model 'SPRINGLab/Indic-Mio' 'indic-mio'
         Get-Model 'Aratako/MioCodec-25Hz-24kHz' 'codec' @('config.yaml', 'model.safetensors')
         Get-Model 'Cis-Labs/omniasr-ctc-300m-forced-aligner' 'aligner'
+        Get-Model 'microsoft/wavlm-base-plus-sv' 'ear'
         Write-Host 'Ready for: run.ps1 clone -Source sample.ogg'
     }
     'clone' { Invoke-Checked $py @('recordings.py', 'clone', $Source, '--name', $Name) }
     'data' { Invoke-Checked $py @('recordings.py', 'data', $Source, '--name', $Name) }
+    'videos' {
+        $list = @('videos.py', $Source, '--sample', $Sample, '--name', $Name)
+        if ($Cpu) { $list += '--cpu' }
+        if ($Codes) { $list += '--codes' }
+        Invoke-Checked $py $list
+    }
     'train' {
         if (-not $Run) { $Run = 'v1' }
         if (-not (Test-Path "$models\voices\$Name\runs\$Run")) {

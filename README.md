@@ -92,6 +92,8 @@ Clone only your own voice, or one whose owner agreed. Recordings and cloned voic
 
 Record the lines in `tools/voice_teacher/lines`, one file for each section, named like `en_story.ogg`. Then run the steps of `tools/voice_teacher/run.ps1`.
 
+Your own videos also work: put them, or the zip files of Google Takeout, in a folder in `data` and run the step `videos`. It keeps only the speech that matches your voice sample and has no music behind it, and reports the clean minutes in each language.
+
 ## Folders
 
 | Folder | What is in it |
@@ -110,6 +112,7 @@ Record the lines in `tools/voice_teacher/lines`, one file for each section, name
 | Piper voice `kn_IN-google-medium` | trained on OpenSLR 79, Google Kannada speech, CC BY-SA 4.0: name the source when you publish a video |
 | Indic-Mio voice model | Apache 2.0, but part of its training data (Expresso) is non-commercial: use it for private tests until this is cleared |
 | MioCodec, omniASR aligner | MIT, Apache 2.0 |
+| `microsoft/wavlm-base-plus-sv`, which recognises the speaker | CC BY-SA 3.0; used only to sort recordings |
 | Piper, Praat (parselmouth), eSpeak NG, Blender and the scripts that use them | GPL, kept as separate programs |
 | Baloo 2, Baloo Tamma 2 and Noto Sans fonts | SIL Open Font Licence, texts in `videogen/visuals/fonts` |
 | Moon and Earth pictures | NASA (LRO and Blue Marble), copied from public examples; confirm the source files before selling videos |
