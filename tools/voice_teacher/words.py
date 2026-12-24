@@ -188,26 +188,38 @@ def to_check(rows: list[dict], done: dict, also: list[str]) -> list[dict]:
 CHECK_PAGE = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Check your voice pieces</title><style>
 body{font:18px/1.5 system-ui;max-width:720px;margin:auto;padding:16px;color:#1c2430;background:#fff}
-section{border-top:1px solid #aab;padding:12px 0}audio{width:100%}h2{margin:0}
+section{border-top:1px solid #aab;padding:12px 0}progress{width:60%;margin-left:14px;vertical-align:middle}h2{margin:0}
 label{display:inline-block;margin:4px 14px 4px 0;padding:6px 0}textarea{width:100%;height:120px}
 button{font:inherit;padding:10px 18px}</style>
 <h1>Check your voice pieces</h1>
 <p>Listen to each piece and read along. Tick <b>Good</b>, or everything that is wrong. Small spelling differences are fine.</p>
-<main></main><p><button>Copy answers</button> <span role="status"></span></p>
+<main></main><p><button id="copy">Copy answers</button> <span role="status"></span></p>
 <textarea readonly aria-label="Your answers"></textarea>
 <script>const DATA=__DATA__,KINDS=["Good","Someone else speaks","Music or noise","Words are wrong"],KEY="voice-pieces";
 let seen={};try{seen=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
-const main=document.querySelector("main"),area=document.querySelector("textarea"),note=document.querySelector("span");
+const main=document.querySelector("main"),area=document.querySelector("textarea"),note=document.querySelector("#copy+span");
+// Previews inside apps often block audio players. Web Audio plays the same sound there.
+let sound=null,now=null;
+function stop(){if(!now)return;const old=now;now=null;old.node.onended=null;old.node.stop();old.button.textContent="Play";old.bar.value=0}
+async function play(d,button,bar){const same=now&&now.button===button;stop();if(same)return;
+try{sound=sound||new AudioContext();await sound.resume();
+d.ready=d.ready||await sound.decodeAudioData(Uint8Array.from(atob(d.sound),c=>c.charCodeAt(0)).buffer);stop();
+const node=sound.createBufferSource();node.buffer=d.ready;node.connect(sound.destination);node.onended=stop;node.start();
+const mine=now={node,button,bar},from=sound.currentTime;button.textContent="Stop";
+(function move(){if(now!==mine)return;bar.value=Math.min(1,(sound.currentTime-from)/d.ready.duration);requestAnimationFrame(move)})()
+}catch(e){button.textContent="Cannot play here: "+e.message}}
+
 function write(){const rows=DATA.filter(d=>(seen[d.id]||[]).length);
 area.value=rows.map(d=>d.id+": "+seen[d.id].join(", ")).join("\\n");note.textContent=rows.length+" of "+DATA.length+" done";
 try{localStorage.setItem(KEY,JSON.stringify(seen))}catch(e){}}
-DATA.forEach((d,i)=>{const box=document.createElement("section"),h=document.createElement("h2"),a=document.createElement("audio"),p=document.createElement("p");
-h.textContent=i+1;a.controls=true;a.preload="none";a.src="data:audio/mpeg;base64,"+d.sound;p.textContent=d.text||"(no text)";box.append(h,a,p);
+DATA.forEach((d,i)=>{const box=document.createElement("section"),h=document.createElement("h2"),a=document.createElement("button"),bar=document.createElement("progress"),p=document.createElement("p");
+h.textContent=i+1;a.type="button";a.className="play";a.textContent="Play";bar.value=0;
+bar.max=1;a.addEventListener("click",()=>play(d,a,bar));p.textContent=d.text||"(no text)";box.append(h,a,bar,p);
 const ticks=KINDS.map(k=>{const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.value=k;
 c.checked=(seen[d.id]||[]).includes(k);l.append(c," "+k);box.append(l);return c});
 ticks.forEach(c=>c.addEventListener("change",()=>{if(c.checked)ticks.forEach(o=>{if(o!==c&&(c.value==="Good"||o.value==="Good"))o.checked=false});
 seen[d.id]=ticks.filter(o=>o.checked).map(o=>o.value);write()}));main.append(box)});
-document.querySelector("button").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(area.value);note.textContent="Copied"}
+document.querySelector("#copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(area.value);note.textContent="Copied"}
 catch(e){area.select();document.execCommand("copy");note.textContent="Copied. If not, copy the text below."}});write()</script></html>"""
 
 
