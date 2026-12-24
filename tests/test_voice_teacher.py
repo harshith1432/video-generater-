@@ -248,7 +248,8 @@ def test_words_are_used_only_when_two_models_agree():
     rough = "this is my vice so basicully i'm giving this vice"
     good = "This is my voice, so basically I'm giving this voice."
     assert words.agreement(rough, good) > 0.8
-    assert words.agreement("ಸೋ ನಾನಿವಾಗ ನಂದು", "सो नानिवाग नंदु") == 0  # the same sounds in other letters
+    assert words.agreement("ಸೋ ನಾನಿವಾಗ ನಂದು", "सो नानिवाग नंदु") > 0.9  # the same sounds in other letters
+    assert words.agreement(good, "ಸೋ ನಾನಿವಾಗ") == 0
     assert words.text_of([{"text": " one\n two "}]) == "one two"
     rows = [{"id": name, "text": rough, "lang": "kn"} for name in "abcd"]
     heard = {"a": {"text": good, "agree": 0.9}, "b": {"text": "no", "agree": 0.1}, "c": {"text": good, "agree": 0.9}}
@@ -256,12 +257,21 @@ def test_words_are_used_only_when_two_models_agree():
     assert [(row["id"], row["text"], row["lang"]) for row in found] == [("a", good, "en"), ("b", "ಸರಿ", "kn")]
 
 
-def test_a_change_of_language_inside_a_piece_is_noticed():
-    def hear(part):
-        return {0: "मेरा नाम यह है", 1: "ನನ್ನ ಹೆಸರು ಇದು", 2: "ah"}[int(np.median(part))]
+def test_the_language_needs_both_models():
+    assert words.language(1.0, "hi") == "kn"  # Kannada speech in Hindi letters
+    assert [words.language(0.45, letters) for letters in ("en", "hi", "kn", None)] == ["en", "hi", "?", "?"]
+    assert words.language(0.7, "hi") == "?"
+    assert [len(part) / RATE for part in words.stretches(np.zeros(9 * RATE), RATE)] == [4, 4, 4, 4]
+    assert [len(part) / RATE for part in words.stretches(np.zeros(3 * RATE), RATE)] == [3]
 
-    hindi, kannada, breath = np.zeros(8 * RATE), np.ones(5 * RATE), np.full(4 * RATE, 2)
-    assert set(words.languages(hindi, RATE, hear)) == {"hi"}
-    assert set(words.languages(np.concatenate([hindi, kannada]), RATE, hear)) == {"hi", "kn"}
-    assert words.languages(kannada[: 3 * RATE], RATE, hear) == ["kn"]
-    assert words.languages(breath, RATE, hear) == []
+
+def test_the_page_for_the_words_shows_every_language_and_left_out_pieces():
+    rows, done = [], {}
+    for name in ("en", "hi", "kn"):
+        for n in range(20):
+            rows.append({"id": f"{name}{n}", "file": "a.mp4", "start": 0, "end": 5, "like": 0.9, "text": "rough", "reason": ""})
+            done[f"{name}{n}"] = {"text": f"{name} words", "agree": 0.5 + n / 50, "langs": [name] * 3}
+    done["en19"]["langs"] = ["en", "kn"]
+    chosen = words.to_check(rows, done)
+    assert [row["lang"] for row in chosen] == ["en"] * 6 + ["hi"] * 6 + ["kn"] * 6 + ["en kn"]
+    assert chosen[0]["id"] == "en5" and chosen[0]["text"] == "en words" and chosen[-1]["reason"]
