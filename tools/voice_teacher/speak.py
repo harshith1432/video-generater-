@@ -49,10 +49,13 @@ def natural_pauses(words: list[dict], line: str) -> list[dict]:
 
 class Speaker:
     def __init__(
-        self, model_dir: Path, voice: str, language: str, adapter: Path | None | str = "chosen", expressive: bool = False
+        self, model_dir: Path, voice: str, language: str, adapter: Path | None | str = "chosen", expressive: bool = True
     ):
         chosen = Voice(model_dir, voice) if adapter == "chosen" else Voice(model_dir, voice, adapter, trained=bool(adapter))
-        self.voice, self.language, self.expressive = chosen, language, expressive
+        self.voice, self.language = chosen, language
+        self.expressive = expressive and expression.possible()
+        if expressive and not self.expressive:
+            print("This ffmpeg has no rubberband, so the voice speaks without expression.", flush=True)
         self.rate = self.voice.rate
         self.doubts = model_dir / "voices" / voice / "doubtful_lines.jsonl"
 
@@ -68,7 +71,7 @@ class Speaker:
         words = natural_pauses(line["words"], line["id"])
         text = prompt(words, line["delivery"], self.voice.learned)
         if self.expressive:
-            feel = expression.FEELINGS.get(line["delivery"], {}).get("feel", "")
+            feel = expression.feel(line["delivery"], self.language)
             text = " ".join([prompt(words, ""), feel]).strip()
         letters = sum(len(word["text"]) for word in words)
         seconds = min(LONGEST, 4 + letters * 0.16)

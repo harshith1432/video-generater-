@@ -58,6 +58,15 @@ EVERYDAY = {
 }  # fmt: skip
 # The start of the Moon lesson as one would tell it to a friend: other words, not only shorter endings, and a feeling per line.
 TALK = {
+    "en": [
+        ("story", "You've seen this, right? | Some nights, the Moon is a big, *round* ball."),
+        ("explain", "Other nights, | it's just a *thin* little slice."),
+        ("wonder", "And some nights, | it's *completely* gone!"),
+        ("question", "So, what's going on? | Where did it *go*?"),
+        ("thinking", "Here's the thing. | The Moon has *no light* of its own."),
+        ("explain", "It only shines | when *sunlight* falls on it."),
+        ("excited", "That is the *whole* secret!"),
+    ],
     "kn": [
         ("story", "ನೀವು ನೋಡಿರ್ತೀರಾ ಅಲ್ವಾ, | ಒಂದೊಂದ್ ದಿನ ಚಂದ್ರ *ಫುಲ್ ರೌಂಡಾಗಿ* ಕಾಣ್ಸುತ್ತೆ."),
         ("explain", "ಇನ್ನೊಂದ್ ದಿನ ನೋಡಿದ್ರೆ, | ಬರೀ *ಒಂಚೂರೇ* ಕಾಣ್ಸುತ್ತೆ."),
@@ -135,6 +144,7 @@ def main() -> None:
     ap.add_argument(
         "--talk", action="store_true", help="only the start of the Moon lesson, steady and with feeling, without a page"
     )
+    ap.add_argument("--languages", nargs="+", choices=list(TALK), default=["en"], help="for --talk")
     o = ap.parse_args()
 
     import soundfile as sf
@@ -166,7 +176,7 @@ def main() -> None:
 
     if o.talk:
         for voice in o.voices:
-            for language, lines in TALK.items():
+            for language, lines in ((code, TALK[code]) for code in o.languages):
                 told(voice, language, adapter, lines, f"talk_{voice}_{language}")
                 told(voice, language, adapter, lines, f"talk_feeling_{voice}_{language}", feeling=True)
         return

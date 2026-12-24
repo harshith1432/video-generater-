@@ -1,8 +1,6 @@
 """The parts of our voice model's tools that need no graphics card and no model files."""
 
 import json
-import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -452,10 +450,7 @@ def test_a_calmer_everyday_clip_comes_before_a_lively_formal_one():
 
 
 def test_an_important_word_is_higher_and_the_times_follow_the_pace():
-    if (
-        not shutil.which("ffmpeg")
-        or "rubberband" not in subprocess.run(["ffmpeg", "-filters"], capture_output=True, text=True).stdout
-    ):
+    if not expression.possible():
         pytest.skip("this ffmpeg cannot change the pitch")
     rate, words = 24000, [{"text": "a"}, {"text": "b", "stress": True}, {"text": "c"}]
     tone = np.sin(2 * np.pi * 150 * np.arange(3 * rate) / rate) * 0.2
@@ -478,3 +473,9 @@ def test_every_way_of_speaking_has_a_feeling():
     assert set(expression.FEELINGS) == set(DELIVERY)
     flat, moving = np.full(50, 120.0), 120 * 2 ** (np.sin(np.arange(50)) / 2)
     assert expression.lively(flat, np.zeros(50)) == 0 < expression.lively(moving, np.sin(np.arange(50)))
+
+
+def test_english_is_never_told_a_feeling_the_model_does_not_know():
+    assert expression.feel("wonder", "kn") == "<surprise>" and expression.feel("wonder", "en") == "<happy>"
+    assert expression.feel("question", "en") == "" and expression.feel("excited", "en") == "<happy>"
+    assert "<surprise>" not in {expression.feel(delivery, "en") for delivery in DELIVERIES}
