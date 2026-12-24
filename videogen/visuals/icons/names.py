@@ -68,7 +68,7 @@ def asked(text: str) -> list[tuple[str, str]]:
     found = []
     for hit in re.finditer(r"\b[Ii]con: *(?=([A-Za-z]+(?: [A-Za-z]+){0,3}))", text):  # only looks ahead, so "icon: jar and an icon: ball" gives both
         words = hit[1].split()
-        n = next((n for n in range(len(words), 0, -1) if " ".join(words[:n]).lower() in NAMES), None) or next((n for n in range(len(words), 0, -1) if known(uncoloured(words[:n]))), 1)
+        n = next((n for n in range(len(words), 0, -1) if known(uncoloured(words[:n])) or " ".join(words[:n]).lower() in NAMES), 1)  # the longest: "orange car" is not an orange
         name = " ".join(words[:n])
         found.append((text[hit.start() : hit.start(1)] + name, name))
     return found
