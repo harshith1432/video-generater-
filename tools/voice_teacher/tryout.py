@@ -7,6 +7,7 @@ The first voice also reads the plain text without marks and without our training
 
 import argparse
 import base64
+import itertools
 import json
 import sys
 from pathlib import Path
@@ -58,6 +59,13 @@ EVERYDAY = {
 }  # fmt: skip
 # The start of the Moon lesson as one would tell it to a friend: other words, not only shorter endings, and a feeling per line.
 TALK = {
+    "en": [
+        ("story", "You've seen this, right? Some nights, the Moon is a big, *round* ball, and other nights it's just a thin little slice."),
+        ("wonder", "And some nights, it's *completely* gone!"),
+        ("question", "So what's going on? Where did it *go*?"),
+        ("explain", "Well, here's the thing. The Moon has *no light* of its own. It only shines when sunlight falls on it."),
+        ("excited", "And that is the *whole* secret!"),
+    ],
     "kn": [
         ("story", "ನೀವು ನೋಡಿರ್ತೀರಾ ಅಲ್ವಾ, | ಒಂದೊಂದ್ ದಿನ ಚಂದ್ರ *ಫುಲ್ ರೌಂಡಾಗಿ* ಕಾಣ್ಸುತ್ತೆ."),
         ("explain", "ಇನ್ನೊಂದ್ ದಿನ ನೋಡಿದ್ರೆ, | ಬರೀ *ಒಂಚೂರೇ* ಕಾಣ್ಸುತ್ತೆ."),
@@ -135,6 +143,12 @@ def main() -> None:
     ap.add_argument(
         "--talk", action="store_true", help="only the start of the Moon lesson, steady and with feeling, without a page"
     )
+    ap.add_argument("--languages", nargs="+", choices=list(TALK), default=["en"], help="for --talk")
+    ap.add_argument(
+        "--lines",
+        type=Path,
+        help="a json file: language, name of the take, then [delivery, line] pairs. All with feeling, no page",
+    )
     o = ap.parse_args()
 
     import soundfile as sf
@@ -164,9 +178,15 @@ def main() -> None:
         sound = base64.b64encode(mp3(out / f"{name}.wav", 0, 120)).decode()
         return {"id": name, "language": LANGUAGES[language], "sound": sound}
 
+    if o.lines:
+        wanted = json.loads(o.lines.read_text(encoding="utf-8"))
+        for voice, (language, takes) in itertools.product(o.voices, wanted.items()):
+            for name, lines in takes.items():
+                told(voice, language, adapter, lines, f"talk_{name}_{voice}_{language}", feeling=True)
+        return
     if o.talk:
         for voice in o.voices:
-            for language, lines in TALK.items():
+            for language, lines in ((code, TALK[code]) for code in o.languages):
                 told(voice, language, adapter, lines, f"talk_{voice}_{language}")
                 told(voice, language, adapter, lines, f"talk_feeling_{voice}_{language}", feeling=True)
         return

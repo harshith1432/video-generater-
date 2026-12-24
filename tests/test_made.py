@@ -68,3 +68,13 @@ def test_broken_code_falls_back_to_words(tmp_path):
     made.draw(steps, {"s01": SCENE.replace("FadeIn(b)", "FadeIn(c)")}, (426, 240), tmp_path, said.append)
     assert [s["template"] for s in steps] == ["ideas", "ideas"]
     assert len(said) == 2
+
+
+def test_the_first_card_does_not_wait_for_its_beat():
+    from videogen.visuals.general import arrival_times
+
+    beats = [{"time": 4.0}, {"time": 6.0}]
+    assert arrival_times(1, {"beats": beats}) == [0.3]
+    assert arrival_times(2, {"beats": beats}) == [0.3, 6.0]
+    three = arrival_times(3, {"beats": beats, "speech_end": 10.0})
+    assert three[:2] == [0.3, 6.0] and 6.0 < three[2] < 10.0
