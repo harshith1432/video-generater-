@@ -115,7 +115,7 @@ class Speaker:
         if self.expressive:
             audio, times = expression.shape(audio, self.rate, words, times, line["delivery"])
         marks = [(int(start * self.rate), int(end * self.rate)) for start, end in times]
-        return set_pauses(audio, words, marks, self.rate)
+        return set_pauses(audio, words, marks, self.rate, runs_on=self.expressive)
 
 
 if __name__ == "__main__":

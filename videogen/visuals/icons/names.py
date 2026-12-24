@@ -1,0 +1,93 @@
+"""The names of the ready-made drawings, and the line that tells the video model which of them fit its scene. No Manim here."""
+import json
+import re
+from pathlib import Path
+
+NAMES = json.loads((Path(__file__).resolve().parent / "icons.json").read_text(encoding="utf-8"))  # every name -> its picture
+OWN = {  # drawn by code in icons.py
+    "glass": ["glass of water", "water glass", "tumbler", "drinking glass", "empty glass"], "pizza": ["whole pizza"], "leaf": ["green leaf", "leaves"],
+    "cell": ["animal cell", "plant cell", "living cell"], "road": ["street", "way", "path"], "bottle": ["water bottle", "bottle of water", "plastic bottle", "glass bottle"],
+    "beaker": ["measuring cup", "measuring glass"], "table": ["desk", "wooden table", "bench"], "shelf": ["bookshelf", "rack", "shelves"], "blackboard": ["board", "chalkboard", "whiteboard", "school board"],
+    "spring": ["coil", "metal spring"], "pendulum": ["swinging pendulum", "swing"], "tap": ["faucet", "water tap"], "weight": ["mass", "kilogram", "load"], "switch": ["light switch", "electric switch"],
+    "fan": ["electric fan"], "pulley": [], "ramp": ["inclined plane", "slope"], "cupboard": ["wardrobe", "locker", "almirah"], "fridge": ["refrigerator"],
+    "seed": ["seeds", "bean", "grain of seed"], "calculator": ["pocket calculator"], "virus": ["viruses"], "flask": ["conical flask", "chemical flask", "erlenmeyer flask"],
+    "bag": ["paper bag", "shopping bag", "carry bag"], "bridge": ["stone bridge", "arch bridge"], "ball": ["red ball", "rubber ball"],
+    "stack of coins": ["coin stack", "pile of coins", "pile of money"], "soil": ["ground", "earth with grass", "mud"],
+}  # fmt: skip
+NAMES |= {x: name for name, others in OWN.items() for x in (name, *others)}
+# These words usually mean something else in the description of a scene, so they are not offered. A scene can still ask for them.
+OTHER_SENSE = set(
+    "way path slope board load mass weight table swing coil ground box list map note notes card drop face head figure page document sheet paper file "
+    "correct yes no wrong question goal air sound class team bill bolt tube print sweet drink engine vessel light signal pan plate dish net screen monitor "
+    "tower office power chart graph target pin location tick cross writing letter letters peak crop grain cap king record stone nut key chain ring spark "
+    "wave waves air brush change orange cell switch star folder ruler scale scales balance check mark flag school fan link signal cash pointer arm track line wall water box boxes".split()
+)
+
+
+COLOUR_WORDS = set("red blue green yellow orange purple pink white grey gray brown black golden gold".split())  # as in icons.py
+
+
+def words_of(name: str) -> list[str]:
+    """OpenBook, open_book and "an open book" are the same."""
+    name = re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", str(name).strip())
+    return re.sub(r"[^a-z\- ]+", " ", name.replace("_", " ").lower()).split()
+
+
+def known(words: list[str]) -> str | None:
+    """The drawing for exactly these words, also in the plural."""
+    text = " ".join(words)
+    forms = [text, re.sub(r"s$", "", text), re.sub(r"es$", "", text), re.sub(r"ies$", "y", text), re.sub(r"ves$", "f", text)]
+    return next((NAMES[x] for x in forms if x in NAMES), None)
+
+
+def uncoloured(words: list[str]) -> list[str]:
+    """red car is a car: icons.py paints it. A colour alone stays."""
+    words = [w.lower() for w in words]
+    return words[1:] if len(words) > 1 and words[0] in COLOUR_WORDS else words
+
+
+def mentioned(text: str, most: int = 6) -> list[str]:
+    """The drawings whose names are in a text, in its order. The longest name wins: "balance scale", not "scale"."""
+    found: list[str] = []
+    for part in re.split(r"[.,;:!?()\"\n]+", text):
+        words, i = words_of(part), 0
+        while i < len(words):
+            for n in (4, 3, 2, 1):
+                name = known(words[i : i + n]) if i + n <= len(words) else None
+                if name and (n > 1 or not {words[i], re.sub(r"s$", "", words[i])} & OTHER_SENSE):
+                    if name not in found:
+                        found.append(name)
+                    i += n - 1
+                    break
+            i += 1
+    return found[:most]
+
+
+def asked(text: str) -> list[tuple[str, str]]:
+    """Every "icon: jar" of a lesson plan: the words as they stand there, and the name."""
+    found = []
+    for hit in re.finditer(r"\b[Ii]con: *(?=([A-Za-z]+(?: [A-Za-z]+){0,3}))", text):  # only looks ahead, so "icon: jar and an icon: ball" gives both
+        words = hit[1].split()
+        n = next((n for n in range(len(words), 0, -1) if known(uncoloured(words[:n])) or " ".join(words[:n]).lower() in NAMES), 1)  # the longest: "orange car" is not an orange
+        name = " ".join(words[:n])
+        found.append((text[hit.start() : hit.start(1)] + name, name))
+    return found
+
+
+def ready(request: str) -> str:
+    """The request as the video model gets it: "icon: jar" becomes Icon("jar"), and the last line explains Icon."""
+    if "Icon(" in request:
+        return request
+    line = hint(request)
+    for words, name in sorted(asked(request), key=lambda x: -len(x[0])):
+        request = re.sub(re.escape(words) + r"\b", f'Icon("{name}")', request)
+    return f"{request}\n{line}".strip()
+
+
+def hint(text: str) -> str:
+    """One line for the end of a request. Empty when no drawing fits."""
+    names = list(dict.fromkeys(name for _, name in asked(text))) or mentioned(text)
+    if not names:
+        return ""
+    calls = ", ".join(f'Icon("{x}")' for x in names)
+    return f"Ready-made drawings you can use: {calls}. Each is one object, 2 units high, with nothing written on it: move and scale it like a Square, and use Text for words. Do not import or define Icon."

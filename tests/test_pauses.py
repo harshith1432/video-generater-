@@ -11,7 +11,9 @@ from videogen.lesson import load_lesson
 
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-from voice_shared import SENTENCE_GAP, set_pauses
+import itertools
+
+from voice_shared import RUN_ON, SENTENCE_GAP, set_pauses
 
 RATE = 24000
 
@@ -43,6 +45,13 @@ def test_silence_between_words(text, natural, pause, expected):
     changed, timed = set_pauses(audio, words, marks, RATE)
     assert timed[1]["start"] - timed[0]["end"] == pytest.approx(expected, abs=0.03)
     assert len(changed) / RATE == pytest.approx(1 + expected, abs=0.03)
+
+
+def test_a_stop_inside_a_sentence_is_shortened_when_the_talk_runs_on():
+    audio, words, marks = speech(("one", 0.4, 0), ("day", 0.05, 0), ('ends."', 0.6, 0), ("Two.", 0, 0))
+    _, timed = set_pauses(audio, words, marks, RATE, runs_on=True)
+    gaps = [after["start"] - before["end"] for before, after in itertools.pairwise(timed)]
+    assert gaps == pytest.approx([RUN_ON, 0.05, SENTENCE_GAP], abs=0.03)
 
 
 def test_no_long_wait_between_lines_or_steps():

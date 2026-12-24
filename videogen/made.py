@@ -159,7 +159,10 @@ def play_scene(job: dict) -> None:
     canvas = Canvas(width, height)
     backdrop(canvas, theme).paint(canvas, 0.0)
     ground = canvas.finish().copy()
+    from videogen.visuals.icons import icons  # after recolour and translate, so that it uses their colours and words
+
     space: dict = {"__name__": "made_scene"}
+    icons.add_to(space, code)
     exec(compile(code, "made_scene.py", "exec"), space)  # noqa: S102  checked above
 
     class Timed(space[name]):
