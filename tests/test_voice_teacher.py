@@ -214,14 +214,15 @@ def test_a_short_word_from_someone_else_is_noticed():
 
 def test_the_listening_page_has_the_doubtful_pieces_and_near_misses():
     base = {"lang": "en", "file": "<a>.mp4", "text": "hello & more", "start": 0, "end": 5}
-    rows = [base | {"id": f"g{n}", "like": 0.95, "weakest": 0.8 + n / 1000, "reason": ""} for n in range(40)]
-    rows += [base | {"id": f"b{n}", "like": n / 20, "weakest": 0.1, "reason": "another voice"} for n in range(12)]
-    rows.append(base | {"id": "m", "like": 0.0, "weakest": 0.0, "reason": "music or noise"})
+    rows = [base | {"id": f"g{n}", "like": 0.95, "weakest": 0.8 + n / 1000, "behind": 60 - n, "reason": ""} for n in range(40)]
+    rows += [base | {"id": f"b{n}", "like": n / 20, "weakest": 0.1, "behind": 30, "reason": "another voice"} for n in range(12)]
+    rows.append(base | {"id": "m", "like": 0.0, "weakest": 0.0, "behind": 9, "reason": "music or noise"})
     chosen = [row["id"] for row in videos.to_hear(rows)]
     assert chosen[:10] == [f"g{n}" for n in range(10)] and chosen[-8:] == [f"b{n}" for n in range(11, 3, -1)]
-    assert len(chosen) == 24 and "m" not in chosen
+    assert chosen[10:18] == [f"g{n}" for n in range(39, 31, -1)]  # the loudest background
+    assert len(chosen) == len(set(chosen)) and "m" not in chosen
     text = videos.page(videos.to_hear(rows), dict.fromkeys(chosen, b"sound"))
-    assert text.count("<audio") == 24 and "&lt;a&gt;.mp4" in text
+    assert text.count("<audio") == len(chosen) and "&lt;a&gt;.mp4" in text
 
 
 def test_long_lines_can_be_aligned():
@@ -269,7 +270,18 @@ def test_the_page_for_the_words_shows_every_language_and_left_out_pieces():
     rows, done = [], {}
     for name in ("en", "hi", "kn"):
         for n in range(20):
-            rows.append({"id": f"{name}{n}", "file": "a.mp4", "start": 0, "end": 5, "like": 0.9, "text": "rough", "reason": ""})
+            rows.append(
+                {
+                    "id": f"{name}{n}",
+                    "file": "a.mp4",
+                    "start": 0,
+                    "end": 5,
+                    "like": 0.9,
+                    "behind": 30,
+                    "text": "rough",
+                    "reason": "",
+                }
+            )
             done[f"{name}{n}"] = {"text": f"{name} words", "agree": 0.5 + n / 50, "langs": [name] * 3}
     done["en19"]["langs"] = ["en", "kn"]
     chosen = words.to_check(rows, done)
