@@ -24,6 +24,9 @@ sys.path.insert(0, str(HERE))
 from videos import greedy, language_of, mp3
 
 AGREE = 0.6  # how alike the two texts must be, from 0 to 1
+AGREE_KANNADA = (
+    0.45  # the small model is weak in Kannada: a person found the words right in four of four pieces from 0.38 to 0.59
+)
 
 
 def plain(text: str) -> str:
@@ -69,7 +72,8 @@ def spoken(langs: list[str]) -> str | None:
 
 def good(found: dict) -> bool:
     """Both models heard the same. A piece with odd stretches must agree better."""
-    return bool(found["text"]) and found["agree"] >= (AGREE if len(set(found["langs"])) == 1 else 0.8)
+    kinds = set(found["langs"])
+    return bool(found["text"]) and found["agree"] >= (0.8 if len(kinds) != 1 else AGREE_KANNADA if kinds == {"kn"} else AGREE)
 
 
 def joined(text: str) -> str:
