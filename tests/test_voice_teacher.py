@@ -415,3 +415,19 @@ def test_lively_clear_unscripted_clips_are_chosen():
     assert all(0.49 < one["lively"] < 0.98 for one in chosen)
     alone = many.choose([one | {"speaker": "same"} for one in rows], 1.0)
     assert sum(one["duration"] for one in alone) == 600
+
+
+def test_everyday_words_are_told_from_book_words():
+    assert many.everyday("ಸೊ ಇವಾಗ ನಾವು ಹೋಗ್ತೀವಿ ಅಲ್ವಾ", "kn") == 4 and many.everyday("ಅವರು ಪುಸ್ತಕವನ್ನು ಓದುತ್ತಾರೆ ಎಂದು", "kn") == -3
+    assert many.everyday("मतलब वो ऐसे नहीं करता", "hi") == 3 and many.everyday("यह पुस्तक तथा वह लेख", "hi") == -3
+    row = {"duration": 10.0, "scenario": "Extempore", "lang": "hi", "speaker": "a", "lively": 0.2}
+    rows = [row | {"id": str(n), "text": "वो मतलब ऐसे था" if n % 2 else "यह वह तथा था"} for n in range(20)]
+    assert all("मतलब" in one["text"] for one in many.choose(rows, 100 / 3600))
+    for language, lines in tryout.EVERYDAY.items():
+        assert sum(many.everyday(line.replace("*", ""), language) for _, line in lines) >= 5
+
+
+def test_a_blend_is_read():
+    assert voices.blend_of("woman_1=woman_2:0.4") == ("woman_1", "woman_2", 0.4)
+    with pytest.raises(SystemExit):
+        voices.blend_of("woman_1=woman_2")

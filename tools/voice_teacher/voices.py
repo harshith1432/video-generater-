@@ -12,6 +12,7 @@ From each zip it takes the two cleanest speakers whose voices are high and low, 
 import argparse
 import io
 import json
+import re
 import subprocess
 import sys
 import zipfile
@@ -62,6 +63,30 @@ def by_speaker(names: list[str]) -> dict[str, list[str]]:
 def spread_out(items: list, count: int) -> list:
     """`count` items from all over the list."""
     return [items[round(n * (len(items) - 1) / max(1, count - 1))] for n in range(min(count, len(items)))]
+
+
+def blend_of(text: str) -> tuple[str, str, float]:
+    """ "woman_1=woman_2:0.4": the voice, the one whose manner is mixed in, and how much of it."""
+    voice, _, rest = text.partition("=")
+    other, _, share = rest.partition(":")
+    if not (voice and other and re.fullmatch(r"0?\.\d+", share) and float(share) > 0):
+        raise SystemExit(f"Write a blend like woman_1=woman_2:0.4, not {text}")
+    return voice, other, float(share)
+
+
+def blend(models: Path, text: str) -> None:
+    import torch
+
+    voice, other, share = blend_of(text)
+    one, two = (torch.load(models / "voices" / name / "speaker.pt", weights_only=True) for name in (voice, other))
+    mixed = (1 - share) * one + share * two
+    home = models / "voices" / f"{voice}b"
+    home.mkdir(parents=True, exist_ok=True)
+    torch.save(mixed * (one.norm() / mixed.norm()), home / "speaker.pt")
+    about = json.loads((models / "voices" / voice / "about.json").read_text(encoding="utf-8"))
+    (home / "about.json").write_text(json.dumps(about | {"mixed_with": other, "share": share}, indent=1), encoding="utf-8")
+    alike = float(torch.nn.functional.cosine_similarity(one.flatten(), two.flatten(), dim=0))
+    print(f"{home.name}: {1 - share:.0%} {voice} and {share:.0%} {other}; the two are {alike:.2f} alike")
 
 
 def two_voices(measured: list[dict]) -> list[dict]:
@@ -127,9 +152,14 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("zips", nargs="*", help="name=file.zip, for example woman=kn_in_female.zip")
     ap.add_argument("--app", type=Path, help="the folder of the app; makes four voices from its Kokoro voices")
+    ap.add_argument("--blend", nargs="+", default=[], help="woman_1=woman_2:0.4 makes woman_1b, with a little of the other voice")
     ap.add_argument("--source", default=SOURCE, help="where the recordings come from, and their licence")
     ap.add_argument("--models", type=Path, default=HERE.parent.parent / "data" / "voices" / "teacher")
     o = ap.parse_args()
+    for text in o.blend:
+        blend(o.models, text)
+    if o.blend:
+        return
     device = "cuda" if torch.cuda.is_available() else "cpu"
     codec = load_codec(o.models / "codec", device)
     if o.app:
