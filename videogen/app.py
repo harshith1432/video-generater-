@@ -2,16 +2,19 @@
 
 import asyncio
 import queue
+import re
 import subprocess
 from pathlib import Path
 
 from nicegui import app, run, ui
 
-from videogen import settings
+from videogen import linked, settings
 from videogen.build import build
 from videogen.lesson import Lesson, load_lesson
 
 LESSONS = settings.PROJECT / "lessons"
+MADE = settings.home() / "lessons"  # lesson plans our models wrote
+TEXTS = settings.home() / "texts"
 QUALITY = {"draft": "Draft (fast)", "hd": "HD 720p", "full": "Full HD 1080p"}
 VIDEOS = settings.home() / "videos"
 
@@ -20,7 +23,7 @@ busy = False  # one build at a time: it uses the whole PC
 
 def lessons() -> dict[str, str]:
     found = {}
-    for file in sorted(LESSONS.glob("*/lesson.json")):
+    for file in [*sorted(LESSONS.glob("*/lesson.json")), *sorted(MADE.glob("*/lesson.json"))]:
         try:
             found[str(file)] = load_lesson(file).title.get("en") or file.parent.name
         except ValueError:
@@ -51,6 +54,37 @@ def describe(lesson: Lesson) -> None:
             ui.label(step.visual_note).classes("text-caption opacity-70")
 
 
+async def write_lesson(name: str, words: str, button, status) -> list[Path]:
+    """Hand a pasted text to our models. Returns the new lesson plans."""
+    global busy
+    if busy or not name.strip() or not words.strip():
+        ui.notify("Another job is running." if busy else "Fill in the name and the text first.")
+        return []
+    busy = True
+    button.disable()
+    messages: queue.Queue[str] = queue.Queue()
+    try:
+        TEXTS.mkdir(parents=True, exist_ok=True)
+        text = TEXTS / (re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")[:60] + ".txt")
+        if text.name == ".txt":
+            raise ValueError("Use English letters in the name.")
+        text.write_text(words, encoding="utf-8")
+        task = asyncio.create_task(run.io_bound(linked.prepare, text, messages.put))
+        while not task.done():
+            while not messages.empty():
+                status.text = messages.get()
+            await asyncio.sleep(0.3)
+        made = await task
+        status.text = f"{len(made)} new lessons are in the list."
+        return made
+    except (RuntimeError, ValueError, OSError) as problem:
+        status.text = str(problem)
+        return []
+    finally:
+        busy = False
+        button.enable()
+
+
 @ui.page("/")
 def home() -> None:
     ui.dark_mode(True)
@@ -69,12 +103,20 @@ def home() -> None:
                 shown.classes(replace="text-body2 text-primary")
 
         ui.timer(60, look_for_update)
+        with ui.expansion("New lesson from a text", icon="add").classes("w-full"):
+            name = ui.input("Name of the lesson").classes("w-80")
+            words = ui.textarea("Paste the lesson or the part of the syllabus").classes("w-full")
+            write = ui.button("Write the script and draw the scenes", color="primary").props("text-color=dark")
+            wrote = ui.label("Our script model and video model do this. It needs the PC with the big graphics card.")
         if not choices:
+            write.on_click(lambda: write_lesson(name.value, words.value, write, wrote))
             ui.label(f"There are no lessons yet. Put a lesson.json in a folder inside {LESSONS}.")
             return
         with ui.row().classes("items-end gap-4"):
             chosen = ui.select(choices, value=next(iter(choices)), label="Lesson").classes("w-80")
-            language = ui.select({}, label="Voice").classes("w-40")
+            language = ui.select({}, label="Language").classes("w-40")
+            speakers = {"": "Built-in voice"} | {name: f"Cloned: {name}" for name in settings.cloned_voices()}
+            speaker = ui.select(speakers, value="", label="Speaker").classes("w-44")
             quality = ui.select(QUALITY, value="draft", label="Quality").classes("w-44")
             silent = ui.checkbox("No voice (picture check)")
             make = ui.button("Make video", color="primary").props("text-color=dark")
@@ -111,6 +153,11 @@ def home() -> None:
             describe(lesson)
         show_videos()
 
+    async def new_lesson() -> None:
+        made = await write_lesson(name.value, words.value, write, wrote)
+        if made:
+            chosen.set_options(lessons(), value=str(made[0]))
+
     async def make_video() -> None:
         global busy
         if busy:
@@ -121,7 +168,7 @@ def home() -> None:
         make.disable()
         progress.visible = True
         task = asyncio.create_task(
-            run.io_bound(build, Path(chosen.value), [language.value], quality.value, silent.value, messages.put)
+            run.io_bound(build, Path(chosen.value), [language.value], quality.value, silent.value, messages.put, speaker.value)
         )
         try:
             while not task.done():
@@ -142,6 +189,7 @@ def home() -> None:
     watch.on_value_change(lambda event: player.props(f'src="{event.value or ""}"'))
     chosen.on_value_change(show_lesson)
     make.on_click(make_video)
+    write.on_click(new_lesson)
     show_lesson()
 
 

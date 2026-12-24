@@ -13,26 +13,28 @@ from videogen.lesson import Lesson
 def line_jobs(lesson: Lesson, language: str) -> list[dict]:
     jobs = []
     for step in lesson.steps:
-        for line in step.lines:
+        for line in step.spoken(language):
             words = [word.model_dump(include={"text", "stress", "pause_after"}) for word in line.words(language)]
             jobs.append({"id": line.id, "delivery": line.delivery, "pace": line.pace, "words": words})
     return jobs
 
 
-def speak(lesson: Lesson, language: str, folder: Path, silent: bool = False) -> dict[str, dict]:
+def speak(lesson: Lesson, language: str, folder: Path, silent: bool = False, speaker: str = "") -> dict[str, dict]:
     """Make the sound of every line. Returns {line id: {wav, duration, words}}.
 
     A line is spoken again only when its words, its delivery or the engine changed.
     """
-    if language not in settings.VOICES:
-        raise settings.NotInstalled(f"There is no voice for the language '{language}' yet.")
-    voice = settings.VOICES[language]
+    voice = settings.voice_for(language, speaker)
     jobs = line_jobs(lesson, language)
     folder.mkdir(parents=True, exist_ok=True)
     if silent:
         return {job["id"]: guess(job, folder) for job in jobs}
     source = settings.TOOLS / voice.engine
     engine = b"".join(file.read_bytes() for file in [settings.TOOLS / "voice_shared.py", *sorted(source.glob("*.py"))])
+    if speaker:  # a voice that was trained again speaks everything again
+        made = settings.home() / "voices" / voice.model / "voices" / speaker
+        for file in (made / "speaker.pt", made / "adapter" / "done"):
+            engine += file.read_bytes() if file.exists() else b""
     for job in jobs:
         key = json.dumps([voice.voice, voice.code, job], ensure_ascii=False, sort_keys=True).encode()
         job["wav"] = str(folder / f"{job['id']}_{hashlib.sha256(engine + key).hexdigest()[:12]}.wav")

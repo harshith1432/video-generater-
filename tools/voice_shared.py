@@ -11,6 +11,10 @@ import soundfile as sf
 # model's own choice). lift: pitch shift in semitones. stress_*: added on
 # stressed words. ending: pitch slide on the last word, in semitones.
 DELIVERY = {
+    "story": dict(pace=0.94, range=1.25, lift=0.2, stress_pitch=2.4, stress_long=1.45, stress_energy=0.35, ending=0.0),
+    "excited": dict(pace=1.02, range=1.45, lift=1.4, stress_pitch=3.4, stress_long=1.45, stress_energy=0.60, ending=0.5),
+    "thinking": dict(pace=0.84, range=1.05, lift=-0.4, stress_pitch=1.8, stress_long=1.60, stress_energy=0.20, ending=0.8),
+    "serious": dict(pace=0.88, range=0.95, lift=-0.8, stress_pitch=2.0, stress_long=1.60, stress_energy=0.40, ending=-1.2),
     "explain": dict(pace=0.95, range=1.10, lift=0.0, stress_pitch=2.2, stress_long=1.45, stress_energy=0.35, ending=0.0),
     "stress": dict(pace=0.86, range=1.20, lift=0.0, stress_pitch=3.2, stress_long=1.75, stress_energy=0.55, ending=-1.0),
     "question": dict(pace=0.95, range=1.25, lift=0.5, stress_pitch=2.5, stress_long=1.42, stress_energy=0.30, ending=2.5),
