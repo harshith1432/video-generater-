@@ -51,7 +51,9 @@ switch ($Step) {
     }
     'words' {
         # This model asks each person to accept its terms on its page first, and then to sign in once with hf.exe auth login.
-        if (-not (Test-Path "$models\writer\indic_transcribe")) { Get-Model 'bodhan-ai/indic-transcribe-core' 'writer' }
+        if (-not (Test-Path "$models\writer\model.safetensors")) {   # only its own files: nemo holds a second copy of the model
+            Get-Model 'bodhan-ai/indic-transcribe-core' 'writer' @('config.json', 'generation_config.json', 'model.safetensors', 'feature_extractor.safetensors', 'tokenizer_config.json', 'tokenizer_multilingual.model', 'tokenizer_spl_tokens.model', 'configuration_indic_canary.py', 'feature_extraction_indic_canary.py', 'indic_transcribe.py', 'lid.py', 'long_form.py', 'modeling_indic_canary.py', 'tokenization_indic_canary.py', 'README.md', 'Bodhan_AI_Open_Model_License.md')
+        }
         Invoke-Checked $py (@('words.py', '--name', $Name) + $(if ($Source) { @('--file', $Source) } else { @() }))
     }
     'train' {

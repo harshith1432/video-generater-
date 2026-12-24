@@ -254,3 +254,14 @@ def test_words_are_used_only_when_two_models_agree():
     heard = {"a": {"text": good, "agree": 0.9}, "b": {"text": "no", "agree": 0.1}, "c": {"text": good, "agree": 0.9}}
     found = videos.chosen_words(rows, heard, {"c": "", "b": "ಸರಿ"})
     assert [(row["id"], row["text"], row["lang"]) for row in found] == [("a", good, "en"), ("b", "ಸರಿ", "kn")]
+
+
+def test_a_change_of_language_inside_a_piece_is_noticed():
+    def hear(part):
+        return {0: "मेरा नाम यह है", 1: "ನನ್ನ ಹೆಸರು ಇದು", 2: "ah"}[int(np.median(part))]
+
+    hindi, kannada, breath = np.zeros(8 * RATE), np.ones(5 * RATE), np.full(4 * RATE, 2)
+    assert set(words.languages(hindi, RATE, hear)) == {"hi"}
+    assert set(words.languages(np.concatenate([hindi, kannada]), RATE, hear)) == {"hi", "kn"}
+    assert words.languages(kannada[: 3 * RATE], RATE, hear) == ["kn"]
+    assert words.languages(breath, RATE, hear) == []
