@@ -26,7 +26,7 @@ class Speaker:
 
     def speak(self, line: dict) -> tuple[np.ndarray, list[dict]]:
         words = line["words"]
-        text = prompt(words, line["delivery"], self.voice.adapter is not None)
+        text = prompt(words, line["delivery"], self.voice.learned)
         letters = sum(len(word["text"]) for word in words)
         seconds = min(LONGEST, 4 + letters * 0.16)
         best = None
