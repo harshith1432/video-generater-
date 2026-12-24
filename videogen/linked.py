@@ -11,6 +11,7 @@ so the same command goes on after a stop.
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -20,6 +21,8 @@ from pathlib import Path
 from videogen import script, settings
 
 Report = Callable[[str], None]
+CHECK = "Please check"  # messages that start so are for a person, and the app keeps them on the screen
+WEIGHTS = "adapter_model.safetensors"
 MEMORY = 9500  # MiB of free graphics memory the models need
 
 
@@ -29,12 +32,28 @@ def model_python(folder: Path) -> Path:
 
 def newest_adapter(folder: Path, names: tuple[str, ...]) -> Path | None:
     """The trained part of the newest version, for example runs/v2/best."""
-    runs = [run for run in folder.glob("runs/v*") if run.name[1:].isdigit()]
-    for run in sorted(runs, key=lambda run: -int(run.name[1:])):
-        for name in names:
-            if (run / name / "adapter_model.safetensors").exists():
-                return run / name
-    return None
+    found = []
+    for run in folder.glob("runs/v*"):
+        saved = next((run / name / WEIGHTS for name in names if (run / name / WEIGHTS).exists()), None)
+        if saved and version(run):
+            found.append((version(run), saved.stat().st_mtime_ns, saved.parent))
+    return max(found)[2] if found else None
+
+
+def version(run: Path) -> int:
+    """2 for runs/v2, and also for runs/v2q: a letter marks another try of the same version, and the last one counts."""
+    number = re.fullmatch(r"v(\d+)[a-z]?", run.name)
+    return int(number[1]) if number else 0
+
+
+def learned_languages(adapter: Path) -> list[str]:
+    """The languages a script model was trained to write, from the examples kept with its run."""
+    examples = adapter.parent / "data" / "train.jsonl"
+    if not examples.exists():
+        return ["en"]
+    with examples.open(encoding="utf-8") as rows:
+        found = {row["lang"] for row in map(json.loads, rows) if row.get("task") == "write"}
+    return [code for code in script.LANGUAGES if code in found] or ["en"]
 
 
 def check_card() -> None:
@@ -61,13 +80,18 @@ def run(command: list, folder: Path, what: str) -> None:
         raise RuntimeError(f"{what} stopped: {last}")
 
 
-def write_scripts(text: Path, report: Report) -> list[Path]:
+def write_scripts(text: Path, report: Report, languages: list[str] | None = None) -> list[Path]:
     """The script model may split a long lesson into several short ones."""
     folder = settings.home() / "script_model"
     adapter = newest_adapter(folder, ("best", "last"))
     if not adapter or not model_python(folder).exists():
         raise settings.NotInstalled(f"The script model is not trained yet on this PC. It should be in {folder}.")
-    mark = hashlib.sha256(text.read_bytes() + str(adapter).encode()).hexdigest()[:8]
+    learned = learned_languages(adapter)
+    unknown = [settings.LANGUAGE_NAMES.get(code, code) for code in languages or [] if code not in learned]
+    if unknown:
+        raise ValueError(f"The script model has not learned to write {' or '.join(unknown)} yet.")
+    languages = [code for code in learned if not languages or code in languages]
+    mark = hashlib.sha256(text.read_bytes() + f"{adapter} {languages}".encode()).hexdigest()[:8]
     kept = settings.home() / "work" / "scripts" / f"{text.stem}_{mark}"
     if not (kept / "done").exists():
         check_card()
@@ -77,7 +101,8 @@ def write_scripts(text: Path, report: Report) -> list[Path]:
         shutil.copyfile(text, source)
         made = folder / "videos"
         before = {file: file.stat().st_mtime_ns for file in made.glob("*.json")}
-        run([model_python(folder), "scripts/make_script.py", source, "--adapter", adapter], folder, "The script model")
+        order = [model_python(folder), "scripts/make_script.py", source, "--adapter", adapter, "--languages", *languages]
+        run(order, folder, "The script model")
         new = [file for file in sorted(made.glob("*.json")) if before.get(file) != file.stat().st_mtime_ns]
         if not new:
             raise RuntimeError("The script model did not find a lesson in this text.")
@@ -106,7 +131,7 @@ def draw_scenes(lesson_file: Path, report: Report) -> None:
         out.mkdir(parents=True, exist_ok=True)
         rows = "".join(json.dumps({"id": name, "request": text}, ensure_ascii=False) + "\n" for name, text in requests.items())
         (out / "requests.jsonl").write_text(rows, encoding="utf-8")
-        learned_repair = int(adapter.parent.name[1:]) >= 2
+        learned_repair = version(adapter.parent) >= 2
         run(
             [
                 model_python(folder), "scripts/rounds.py", "--app-python", sys.executable, "--base", "base/qwen3.5-4b",
@@ -130,10 +155,10 @@ def pick(scenes: list[dict], results: list[dict]) -> dict[str, str]:
     return {row["id"]: row["code"] for row in scenes if row["id"] in good}
 
 
-def prepare(source: Path, report: Report = print) -> list[Path]:
+def prepare(source: Path, report: Report = print, languages: list[str] | None = None) -> list[Path]:
     """Lesson plans, ready to build, from a lesson text, a script, or a lesson plan."""
     if source.suffix.lower() != ".json":
-        scripts = write_scripts(source, report)
+        scripts = write_scripts(source, report, languages)
     elif script.is_script(source):
         scripts = [source]
     else:
@@ -141,6 +166,8 @@ def prepare(source: Path, report: Report = print) -> list[Path]:
     lessons = []
     for file in scripts:
         lesson = script.write_lesson(file, settings.home() / "lessons")
+        for note in script.to_check(json.loads(file.read_text(encoding="utf-8"))):
+            report(f"{CHECK} {lesson.parent.name}. {note}")
         draw_scenes(lesson, report)
         lessons.append(lesson)
     return lessons
@@ -153,6 +180,6 @@ def make(
 
     return [
         result
-        for lesson in prepare(source, report)
+        for lesson in prepare(source, report, languages)
         for result in build(lesson, languages, quality, report=report, speaker=speaker)
     ]

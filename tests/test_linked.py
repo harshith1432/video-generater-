@@ -1,6 +1,7 @@
 """The three models linked together, with small stand-ins for the models."""
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -14,10 +15,10 @@ class Lesson(Scene):
     def construct(self):
         self.play(FadeIn(Square()))
 """
-SCRIPT_MODEL = f"""import pathlib, shutil
+SCRIPT_MODEL = f"""import pathlib, shutil, sys
 pathlib.Path("videos").mkdir(exist_ok=True)
 shutil.copy({str(SAMPLE)!r}, "videos/lesson_1.json")
-with open("runs.txt", "a") as f: f.write("x")
+with open("runs.txt", "a") as f: f.write(" ".join(sys.argv[sys.argv.index("--languages") + 1:]) + ";")
 """
 VIDEO_MODEL = f"""import argparse, json, pathlib
 ap = argparse.ArgumentParser()
@@ -56,13 +57,33 @@ def test_text_becomes_a_lesson_with_scenes(models):
     assert list(codes) == ["s01"]  # the second did not run, the third had an overlap, the fourth is a list of points
     assert next(models.glob("work/lesson_1/video_model_*/mode.txt")).read_text() == "repair"
     linked.prepare(text)
-    assert (models / "script_model/runs.txt").read_text() == "x"  # finished work is not done twice
+    assert (models / "script_model/runs.txt").read_text() == "en;"  # finished work is not done twice
 
 
 def test_newest_adapter(models):
     (models / "model/runs/v10/best").mkdir(parents=True)
     (models / "model/runs/v10/best/adapter_model.safetensors").touch()
     assert linked.newest_adapter(models / "model", ("best", "last")).parts[-2:] == ("v10", "best")
+    again = models / "model/runs/v10q/last"  # a second try of version 10, with less memory
+    again.mkdir(parents=True)
+    (again / "adapter_model.safetensors").touch()
+    os.utime(again / "adapter_model.safetensors", (4e9, 4e9))
+    assert linked.newest_adapter(models / "model", ("best", "last")) == again
+    assert linked.version(again.parent) == 10 and linked.version(Path("runs/v1_memtest")) == 0
+
+
+def test_only_learned_languages_are_asked_for(models):
+    text = models / "lesson.txt"
+    text.write_text("Every value in Python has a type.", encoding="utf-8")
+    with pytest.raises(ValueError, match="not learned to write हिन्दी"):
+        linked.prepare(text, languages=["hi"])
+    data = models / "script_model/runs/v2/data"
+    data.mkdir()
+    rows = [{"task": "write", "lang": "en"}, {"task": "write", "lang": "hi"}, {"task": "story", "lang": "kn"}]
+    (data / "train.jsonl").write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+    linked.prepare(text)
+    linked.prepare(text, languages=["hi"])
+    assert (models / "script_model/runs.txt").read_text() == "en hi;hi;"
 
 
 def test_no_script_model_is_said_clearly(tmp_path, monkeypatch):
@@ -83,3 +104,41 @@ def test_script_becomes_a_lesson():
     assert "# beat 1" in first.params["request"]
     assert lesson.steps[1].beats[2].zoom
     assert first.params["words"]["kn"] == {"No labels!": "ಹೆಸರಿಲ್ಲ!"}
+
+
+@pytest.fixture
+def sample():
+    return json.loads(SAMPLE.read_text(encoding="utf-8"))
+
+
+def test_the_word_empty_is_not_a_zoom(sample):
+    for beat, zoom in zip(sample["scenes"][0]["beats"], ("empty", "the red jar")):
+        beat["zoom"] = zoom
+    assert [beat["zoom"] for beat in script.to_lesson(sample, "a")["steps"][0]["beats"]] == [False, True]
+
+
+def test_a_silent_scene_does_not_stop_the_lesson(sample, models):
+    sample["scenes"][1]["say"] = {"en": [], "hi": [], "kn": []}
+    sample["scenes"][2]["needs_a_look"] = {"en": ["a number is not in the lesson"]}
+    file, said = models / "silent.json", []
+    file.write_text(json.dumps(sample), encoding="utf-8")
+    plan = script.load(linked.prepare(file, said.append)[0].parent.parent.parent / "silent.json")
+    assert [step.id for step in plan.steps] == ["s01", "s03", "s04"]
+    notes = [line for line in said if line.startswith(linked.CHECK)]
+    assert "Scene 2 is left out" in notes[0] and "Scene 3, English: a number is not in the lesson" in notes[1]
+
+
+def test_a_language_with_missing_scenes_is_left_out(sample):
+    sample["scenes"][1]["say"]["kn"] = []
+    assert script.to_lesson(sample, "a")["languages"] == ["en", "hi"]
+    assert any("ಕನ್ನಡ is left out" in note for note in script.to_check(sample))
+
+
+def test_a_change_without_a_place_in_the_words_is_left_out(sample):
+    scene = sample["scenes"][0]
+    for lines in scene["say"].values():
+        lines[0]["say"] = lines[0]["say"].replace("{b1}", "")
+        lines[1]["say"] += " {b2}*Yes*."
+    lesson = script.Lesson.model_validate(script.to_lesson(sample, "a"))
+    assert [beat.change for beat in lesson.steps[0].beats] == ["A question mark appears over the jars."]
+    assert "1 of its changes" in script.to_check(sample)[0]
