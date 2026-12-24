@@ -46,6 +46,24 @@ def clean(text: str) -> str:
     return "" if re.search(r"[<>{}\[\]#@_=/+\\]|\d", text) or len(text.split()) < 4 else text
 
 
+SPOKEN = {
+    "kn": r"(?<!ತ)್ತ(ಾ|ೀನಿ|ೀವಿ|ೀರಾ?|ಾರೆ|ಾನೆ|ಾಳೆ|ವೆ)$|ುತ್ತೆ$|ೋದು$|ೋಕ್?ಕೆ$|ದ್ರೆ$|ದ್ರೂ?$|್ಬಿಟ್|್ಬಿಡ|್ಬೇಕು$|್ಬೋದು$|್ಕೊಂಡ|್ಮೇಲೆ$|^(ಇವಾಗ|ಅವಾಗ|ಥರ|ತರ|ಸೊ|ಸೋ|ಅಲ್ವಾ|ಹಂಗೆ|ಹಿಂಗೆ|ಹೆಂಗೆ|ಆಮೇಲೆ|ಜಾಸ್ತಿ|ಕಮ್ಮಿ|ಇದ್ರ|ಅದ್ರ|ನಂಗೆ|ನಮ್ಗೆ|ನಿಮ್ಗೆ)$",
+    "hi": r"^(वो|ये|मतलब|ना|यार|अच्छा|हाँ|हां|सो|अरे|क्यूँ|क्यूं|वगैरह|बस|देखो|इसीलिए|थोड़ा|ऐसे|वैसे)$",
+}  # fmt: skip
+BOOKISH = {
+    "kn": r"ುತ್ತದೆ$|ುತ್ತವೆ$|ುತ್ತಾರೆ$|ುತ್ತೇನೆ$|ುತ್ತೇವೆ$|ಗಳನ್ನು$|ವನ್ನು$|^(ಎಂದು|ಎಂಬ|ಮತ್ತು|ಹಾಗೂ|ಆದ್ದರಿಂದ|ಅಥವಾ)$",
+    "hi": r"^(यह|वह|तथा|एवं|हेतु|अतः|किन्तु|किंतु|परन्तु|परंतु|यदि|अथवा|द्वारा)$",
+}
+
+
+def everyday(text: str, lang: str) -> int:
+    """How many more words have the short forms of daily life than the forms of books."""
+    if lang not in SPOKEN:
+        return 0
+    words = [word.strip(".,?!।") for word in text.split()]
+    return sum(bool(re.search(SPOKEN[lang], w)) - bool(re.search(BOOKISH[lang], w)) for w in words)
+
+
 def without_marks(text: str) -> str:
     """The English set marks a filler as {F uh, } and a new start as [ I, + I ]. All of these words were spoken."""
     text = re.sub(r"\{[A-Z] ([^{}]*)\}", r"\1", text or "")
@@ -72,6 +90,7 @@ def choose(rows: list[dict], hours: float) -> list[dict]:
     low, high = np.percentile([row["lively"] for row in fit], (50, 97))  # the very top are mistakes in the pitch
     fit = [row for row in fit if low <= row["lively"] <= high]
     random.Random(0).shuffle(fit)
+    fit.sort(key=lambda row: everyday(row["text"], row["lang"]) <= 0)  # clips in everyday words come first
     out, total, person = [], 0.0, {}
     for row in fit:
         who = row.get("speaker") or row["id"]
@@ -134,7 +153,27 @@ def write(path: Path, text: str) -> None:
     os.replace(half, path)
 
 
-def make(folder: Path, models: Path) -> None:
+def plan_for(lang: str, paths: list[Path], hours: float, plan: Path) -> None:
+    rows = []
+    for path in paths:
+        rows += look(path, lang)
+        print(f"looked at {path.name}: {len(rows)} clips so far", flush=True)
+    kinds = {}
+    for row in rows:
+        kinds.setdefault(str(row.get("scenario", "")), []).append(row)
+    for kind, some in sorted(kinds.items()):
+        daily = sum(everyday(row["text"], lang) > 0 for row in some)
+        print(f"{lang}, {kind or 'no kind given'}: {len(some)} clips, {daily} in everyday words")
+        for row in some[:: max(1, len(some) // 4)][:4]:
+            print(f"    {row['text'][:200]}")
+    chosen = choose(rows, hours)
+    daily = sum(everyday(row["text"], lang) > 0 for row in chosen)
+    length = sum(row["duration"] for row in chosen) / 3600
+    print(f"{lang}: chose {len(chosen)} of {len(rows)} clips, {length:.1f} hours, {daily} in everyday words", flush=True)
+    write(plan, json.dumps(chosen, ensure_ascii=False))
+
+
+def make(folder: Path, models: Path, only_plan: bool = False) -> None:
     import pyarrow.parquet as pq
     import soundfile as sf
     import torch
@@ -148,21 +187,16 @@ def make(folder: Path, models: Path) -> None:
     parts, clips = home / "parts", home / "video_clips"
     parts.mkdir(parents=True, exist_ok=True)
     clips.mkdir(exist_ok=True)
-    codec, aligner = load_codec(models / "codec", device), Aligner(models / "aligner", device)
+    if not only_plan:
+        codec, aligner = load_codec(models / "codec", device), Aligner(models / "aligner", device)
     everything, kept = [], {}
     for lang, hours in HOURS.items():
         plan = parts / f"{lang}_plan.json"
         paths = {path.stem[6:11]: path for path in (folder / repo.split("/")[1] / name for repo, name in files_of(lang))}
         if not plan.exists():
-            rows = []
-            for path in paths.values():
-                rows += look(path, lang)
-                print(f"looked at {path.name}: {len(rows)} clips so far", flush=True)
-            chosen = choose(rows, hours)
-            print(
-                f"{lang}: {len(chosen)} of {len(rows)} clips, {sum(r['duration'] for r in chosen) / 3600:.1f} hours", flush=True
-            )
-            write(plan, json.dumps(chosen, ensure_ascii=False))
+            plan_for(lang, list(paths.values()), hours, plan)
+        if only_plan:
+            continue
         chosen = json.loads(plan.read_text(encoding="utf-8"))
         holdout = {row["id"] for row in chosen[:KEPT]}
         for shard, path in paths.items():
@@ -192,6 +226,8 @@ def make(folder: Path, models: Path) -> None:
             rows = [json.loads(line) for line in target.read_text(encoding="utf-8").splitlines()]
             everything += rows
             kept |= {row["id"]: row["id"] in holdout for row in rows}
+    if only_plan:
+        return
     write(home / "split.json", json.dumps(kept))
     write(home / "data.jsonl", "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in everything))
     for lang in HOURS:
@@ -202,7 +238,7 @@ def make(folder: Path, models: Path) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("step", choices=("get", "make"))
+    ap.add_argument("step", choices=("get", "plan", "make"))
     ap.add_argument("--models", type=Path, default=HERE.parent.parent / "data" / "voices" / "teacher")
     ap.add_argument("--folder", type=Path, help="where the downloads are")
     o = ap.parse_args()
@@ -210,7 +246,7 @@ def main() -> None:
     if o.step == "get":
         get(folder)
     else:
-        make(folder, o.models)
+        make(folder, o.models, only_plan=o.step == "plan")
 
 
 if __name__ == "__main__":

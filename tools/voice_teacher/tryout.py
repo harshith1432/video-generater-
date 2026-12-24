@@ -41,6 +41,21 @@ LESSON = {
         ("excited", "ಅದಕ್ಕೇ ಐಸ್ ನೀರಿಗಿಂತ *ಹಗುರ*! || ಇಷ್ಟೇ ಇದರ ಗುಟ್ಟು!"),
     ],
 }  # fmt: skip
+# The same lesson in the words and short forms of daily life. The Kannada forms are those of the speaker's own videos.
+EVERYDAY = {
+    "hi": [
+        ("story", "अच्छा, ज़रा सोचो। | तुमने पानी के ग्लास में बर्फ़ डाली, || और वो *तैरने* लगी।"),
+        ("thinking", "अरे, पर बर्फ़ भी तो पानी ही है ना? | फिर वो *डूबती* क्यूँ नहीं?"),
+        ("explain", "देखो, पानी जब जमता है ना, | तो उसके छोटे-छोटे कण थोड़े *दूर-दूर* हो जाते हैं। | मतलब, उतना ही पानी अब *ज़्यादा* जगह लेता है।"),
+        ("excited", "और इसीलिए बर्फ़ पानी से *हल्की* होती है! || बस, इतनी सी बात है!"),
+    ],
+    "kn": [
+        ("story", "ಸರಿ, ಈಗ ಒಂದ್ಸಲ ಯೋಚ್ನೆ ಮಾಡಿ. | ಒಂದ್ ಲೋಟ ನೀರಿಗೆ ಐಸ್ ಹಾಕ್ತೀರಾ, || ಅದು ಮೇಲೇ *ತೇಲ್ತಾ* ಇರುತ್ತೆ."),
+        ("thinking", "ಅಲ್ಲಾ, ಐಸೂ ನೀರೇ ಅಲ್ವಾ? | ಮತ್ತೆ ಅದ್ಯಾಕೆ *ಮುಳ್ಗಲ್ಲ*?"),
+        ("explain", "ನೋಡಿ, ನೀರು ಗಟ್ಟಿ ಆದಾಗ, | ಅದ್ರೊಳ್ಗಿರೋ ಸಣ್ಣ ಸಣ್ಣ ಕಣಗಳು ಸ್ವಲ್ಪ *ದೂರ ದೂರ* ಹೋಗ್ತವೆ. | ಅಂದ್ರೆ, ಅದೇ ನೀರಿಗೆ ಇವಾಗ *ಜಾಸ್ತಿ* ಜಾಗ ಬೇಕು."),
+        ("excited", "ಅದಕ್ಕೇ ಐಸು ನೀರಿಗಿಂತ *ಹಗುರ* ಇರುತ್ತೆ! || ಅಷ್ಟೇ, ತುಂಬಾ ಸಿಂಪಲ್ ಅಲ್ವಾ?"),
+    ],
+}  # fmt: skip
 PLAIN = {
     "en": "When water freezes, its particles move apart and it takes up more space. Therefore, ice is lighter than water and it floats.",
     "hi": "पानी जमने पर उसके कण दूर हो जाते हैं और वह अधिक स्थान घेरता है। इसलिए बर्फ़ पानी से हल्की होती है और तैरती है।",
@@ -104,6 +119,7 @@ def main() -> None:
         "--adapter", help="a save below voices, for example teacher/runs/v1/step_00078; without it, the untrained model"
     )
     ap.add_argument("--models", type=Path, default=HERE.parent.parent / "data" / "voices" / "teacher")
+    ap.add_argument("--everyday", action="store_true", help="only Hindi and Kannada, in the words of daily life, without a page")
     o = ap.parse_args()
 
     import soundfile as sf
@@ -131,6 +147,11 @@ def main() -> None:
         sound = base64.b64encode(mp3(out / f"{name}.wav", 0, 120)).decode()
         return {"id": name, "language": LANGUAGES[language], "sound": sound}
 
+    if o.everyday:
+        for voice in o.voices:
+            for language, lines in EVERYDAY.items():
+                told(voice, language, adapter, lines, f"everyday_{voice}_{language}")
+        return
     groups = []
     for voice in o.voices:
         takes = [told(voice, language, adapter, lines, f"{voice}_{language}") for language, lines in LESSON.items()]
