@@ -40,6 +40,22 @@ def newest_adapter(folder: Path, names: tuple[str, ...]) -> Path | None:
     return max(found)[2] if found else None
 
 
+def best_script_model(folder: Path) -> Path | None:
+    """The trained part that won the comparison of the script models, which is noted in runs/best.txt.
+
+    make_script.py makes the same choice by itself in its newer copies. It is made here, because the app also has to
+    know which languages that model learned, and because older copies have to be told. Without a note, or when the
+    noted model is not on this PC, it is the newest one.
+    """
+    note = folder / "runs" / "best.txt"
+    if note.exists():
+        name = note.read_text(encoding="utf-8-sig").strip()
+        chosen = folder / "runs" / name / "best"
+        if re.fullmatch(r"\w+", name) and (chosen / WEIGHTS).exists():
+            return chosen
+    return newest_adapter(folder, ("best", "last"))
+
+
 def version(run: Path) -> int:
     """2 for runs/v2, and also for runs/v2q: a letter marks another try of the same version, and the last one counts."""
     number = re.fullmatch(r"v(\d+)[a-z]?", run.name)
@@ -83,7 +99,7 @@ def run(command: list, folder: Path, what: str) -> None:
 def write_scripts(text: Path, report: Report, languages: list[str] | None = None) -> list[Path]:
     """The script model may split a long lesson into several short ones."""
     folder = settings.home() / "script_model"
-    adapter = newest_adapter(folder, ("best", "last"))
+    adapter = best_script_model(folder)
     if not adapter or not model_python(folder).exists():
         raise settings.NotInstalled(f"The script model is not trained yet on this PC. It should be in {folder}.")
     learned = learned_languages(adapter)

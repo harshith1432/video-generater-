@@ -19,6 +19,7 @@ SCRIPT_MODEL = f"""import pathlib, shutil, sys
 pathlib.Path("videos").mkdir(exist_ok=True)
 shutil.copy({str(SAMPLE)!r}, "videos/lesson_1.json")
 with open("runs.txt", "a") as f: f.write(" ".join(sys.argv[sys.argv.index("--languages") + 1:]) + ";")
+with open("adapters.txt", "a") as f: f.write(pathlib.Path(sys.argv[sys.argv.index("--adapter") + 1]).parent.name + ";")
 """
 VIDEO_MODEL = f"""import argparse, json, pathlib
 ap = argparse.ArgumentParser()
@@ -70,6 +71,22 @@ def test_newest_adapter(models):
     os.utime(again / "adapter_model.safetensors", (4e9, 4e9))
     assert linked.newest_adapter(models / "model", ("best", "last")) == again
     assert linked.version(again.parent) == 10 and linked.version(Path("runs/v1_memtest")) == 0
+
+
+def test_the_script_model_that_won_is_used(models):
+    folder = models / "script_model"
+    winner = folder / "runs/v1_gemma/best"
+    winner.mkdir(parents=True)
+    (winner / "adapter_model.safetensors").touch()
+    text = models / "lesson.txt"
+    text.write_text("Every value in Python has a type.", encoding="utf-8")
+    linked.prepare(text)  # nobody has compared them yet: the newest version
+    (folder / "runs/best.txt").write_text("v1_gemma\n", encoding="utf-8-sig")  # as Windows may save it
+    linked.prepare(text)
+    assert (folder / "adapters.txt").read_text() == "v2;v1_gemma;"
+    for name in ("v7", "", "../../elsewhere"):  # not on this PC, or not a name
+        (folder / "runs/best.txt").write_text(name, encoding="utf-8")
+        assert linked.best_script_model(folder).parent.name == "v2"
 
 
 def test_only_learned_languages_are_asked_for(models):
