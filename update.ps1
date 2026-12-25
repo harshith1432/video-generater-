@@ -75,6 +75,25 @@ function Get-Newest {
     return $LASTEXITCODE -eq 0
 }
 
+function Move-ToNewest {
+    # The names in the old versions on GitHub were corrected once, which gave every version a new number.
+    # When the version here is on GitHub under another number, go to the newest one. Files changed on this PC stay:
+    # like the merge, this stops when a changed file is also different in the newest version.
+    & git merge-base --is-ancestor HEAD origin/HEAD
+    $older = $LASTEXITCODE -eq 0
+    & git merge-base --is-ancestor origin/HEAD HEAD
+    $newer = $LASTEXITCODE -eq 0
+    if (-not $older -and -not $newer) {
+        $files = Invoke-Git rev-parse 'HEAD^{tree}'
+        if (@(Invoke-Git log '--format=%T' origin/HEAD) -contains $files) {
+            & git update-index -q --refresh | Out-Null  # so that only really changed files count as changed
+            Invoke-Git reset -q --keep origin/HEAD
+            return
+        }
+    }
+    Invoke-Git merge -q --ff-only origin/HEAD
+}
+
 function Update-Packages {
     Write-Host 'Updating the packages ...'
     foreach ($part in '.', 'tools/voice_kokoro', 'tools/voice_piper') {
@@ -114,7 +133,7 @@ try {
         Invoke-Git checkout -q -f -- .
     }
     else {
-        Invoke-Git merge -q --ff-only origin/HEAD
+        Move-ToNewest
     }
     # Install packages only when their lists change, and finish an interrupted installation next time.
     $lists = 'uv.lock', 'tools/voice_kokoro/uv.lock', 'tools/voice_piper/uv.lock'
