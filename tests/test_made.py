@@ -63,6 +63,30 @@ def test_the_change_lands_on_its_word(tmp_path):
     assert places["b1"][0] == pytest.approx(3, abs=0.1)
 
 
+@pytest.mark.parametrize(
+    ("end", "stays"),
+    [
+        ("self.play(FadeOut(a), FadeOut(b))", True),
+        ("self.play(FadeOut(a))\n        self.play(FadeOut(b))\n        self.wait(1)", True),
+        ("self.play(*[FadeOut(mob) for mob in self.mobjects])", True),
+        ("# beat 2\n        self.play(FadeOut(a), FadeOut(b))", False),  # the lesson asked for it
+    ],
+)
+def test_the_picture_stays_until_the_voice_ends(tmp_path, end, stays):
+    import cv2
+
+    beats = [{"cue": "b1", "time": 1.5}, {"cue": "b2", "time": 3.0}][: 1 + ("beat 2" in end)]
+    steps, said = [step(beats=beats)], []
+    made.draw(steps, {"s01": f"{SCENE}        {end}\n"}, (426, 240), tmp_path, said.append)
+    assert not said
+    video, frames = cv2.VideoCapture(steps[0]["clip"]), []
+    while (got := video.read())[0]:
+        frames.append(got[1].astype(int))
+    assert len(frames) == pytest.approx(120, abs=1)
+    middle, last = (frame[60:180].max() - frame[60:180].min() for frame in (frames[80], frames[-1]))
+    assert middle > 100 and (last > 100) == stays
+
+
 def test_broken_code_falls_back_to_words(tmp_path):
     steps, said = [step(), step("s02")], []
     made.draw(steps, {"s01": SCENE.replace("FadeIn(b)", "FadeIn(c)")}, (426, 240), tmp_path, said.append)

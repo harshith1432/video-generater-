@@ -139,7 +139,9 @@ def draw_scenes(lesson_file: Path, report: Report) -> None:
     if not adapter or not model_python(folder).exists():
         report("The video model is not on this PC, so scenes without a drawing show their words")
         return
-    mark = hashlib.sha256(json.dumps([str(adapter), requests]).encode()).hexdigest()[:8]
+    rounds = folder / "scripts" / "rounds.py"
+    fixer = "--fixer" in rounds.read_text(encoding="utf-8")  # an older copy of the video model has no layout fixer
+    mark = hashlib.sha256(json.dumps([str(adapter), requests, fixer]).encode()).hexdigest()[:8]
     out = settings.home() / "work" / lesson["id"] / f"video_model_{mark}"
     if not (out / "final_results.jsonl").exists():
         check_card()
@@ -150,9 +152,10 @@ def draw_scenes(lesson_file: Path, report: Report) -> None:
         learned_repair = version(adapter.parent) >= 2
         run(
             [
-                model_python(folder), "scripts/rounds.py", "--app-python", sys.executable, "--base", "base/qwen3.5-4b",
+                model_python(folder), rounds, "--app-python", sys.executable, "--base", "base/qwen3.5-4b",
                 "--adapter", adapter, "--data", out / "requests.jsonl", "--out", out,
                 "--mode", "repair" if learned_repair else "retry",
+                *(["--fixer", "--fonts", Path(__file__).parent / "visuals" / "fonts"] if fixer else []),
             ],
             folder, "The video model",
         )  # fmt: skip

@@ -68,6 +68,25 @@ def test_an_unknown_name_gives_a_box_with_its_name():
     assert Icon("red car").icon == "car" and Icon("jar", height=1).height == pytest.approx(1)
 
 
+def test_programs_that_draw_the_same_thing_at_once_do_not_share_a_file(monkeypatch):
+    """Manim writes a changed copy beside the picture and deletes it again, so each drawing needs its own folder."""
+    from videogen.visuals.icons import icons
+
+    folders, read = [], icons.m.SVGMobject
+
+    def watched(path, *args, **kwargs):
+        folders.append(Path(path).parent)
+        return read(path, *args, **kwargs)
+
+    monkeypatch.setattr(icons.m, "SVGMobject", watched)
+    icons._kept.pop("plant", None)
+    icons.drawing("plant")
+    icons._kept.pop("plant", None)
+    icons.drawing("plant")
+    assert len(set(folders)) == 2 and icons.HERE / "svg" not in folders
+    assert not any(folder.exists() for folder in folders)
+
+
 def test_a_scene_with_drawings_is_drawn(tmp_path):
     step = {
         "id": "s01", "template": "made", "theme": "nature", "language": "en", "duration": 3.0, "params": {"points": {}},
