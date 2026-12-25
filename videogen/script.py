@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from videogen import theme
+from videogen import layouts, theme
 from videogen.lesson import Lesson, MarkError, parse_marks
 from videogen.settings import LANGUAGE_NAMES
 from videogen.visuals.icons.names import ready
@@ -96,6 +96,11 @@ def to_lesson(script: dict, name: str, level: str = "") -> dict:
         for number, scene in enumerate(script["scenes"], 1)
         if scene in scenes
     ]
+    shown = [step for step in steps if step["template"] == "made"]
+    for step, scene in zip(shown, [scene for scene in scenes if scene.get("role") != "recap"]):  # for when it cannot be drawn
+        layout = layouts.plan(scene, script.get("mistake"))
+        if layout and layouts.choose(layout, step["params"]["points"][languages[0]], languages[0]) != "cards":
+            step["params"] |= {"otherwise": "layout", "layout": layout}
     if scenes[0].get("role") == "hook":  # when the first scene cannot be drawn, show the title
         steps[0]["params"] |= {"otherwise": "opening", "title": titles, "question": question}
     return {

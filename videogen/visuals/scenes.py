@@ -3,7 +3,7 @@
 import manim as m
 import numpy as np
 
-from videogen.visuals import general
+from videogen.visuals import general, layouts
 from videogen.visuals.labels import label
 from videogen.visuals.raster import Canvas
 from videogen.visuals.stage import BLUE, CORAL, GREEN, MUTED, PATH, WHITE, YELLOW, ease, rgb
@@ -546,6 +546,7 @@ SCENES: dict[str, type[AnyStage]] = {
     "opening": general.Opening,
     "ideas": general.Ideas,
     "made": general.Made,
+    "layout": layouts.Layout,
     "title": Title,
     "sky_moon": SkyMoon,
     "key_words": KeyWords,

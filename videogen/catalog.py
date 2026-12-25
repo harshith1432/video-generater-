@@ -21,6 +21,7 @@ TEMPLATES: dict[str, Template] = {
     "opening": _t("The lesson's title and its big question, in the lesson's theme", BEATS, "title"),
     "ideas": _t("Words or short sentences that arrive one at a time, in the lesson's theme", BEATS, "points"),
     "made": _t("A picture drawn by our video model", BEATS, "request points"),
+    "layout": _t("Ready-made drawings, two sides, sums or a mistake, with their words", BEATS, "points layout"),
     "title": _t("Lesson title on a starry sky", needs="text"),
     "sky_moon": _t("Night sky over a town, with the Moon changing", "full thin gone title", "title", "town"),
     "key_words": _t("New words with their meaning and a small drawing", "term1 term2", "terms"),
