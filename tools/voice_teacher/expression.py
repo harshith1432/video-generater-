@@ -23,6 +23,7 @@ FEELINGS = {
     "calm": dict(feel="", pace=0.94, lift=-0.5, stress=1.5, loud=1.0, ending=-0.5),
     "recap": dict(feel="<happy>", pace=0.98, lift=0.3, stress=2.2, loud=2.0, ending=0.0),
 }
+LANGUAGES = {"kn"}  # chosen by ear on 25 December 2026: Kannada with changing feelings, English steady; Hindi was not heard
 STEP = 0.02  # seconds between two settings of the pitch
 RISE = 0.06  # seconds to reach the height of an important word, so that nothing jumps
 
