@@ -1,0 +1,10 @@
+{% extends "campus/base.html" %}{% load show %}
+{% block title %}Home{% endblock %}
+{% block main %}
+<h1>Hello, {{ user.name }}</h1>
+{% if todo %}<section class="card"><h2>Coming up</h2><ul class="list">{% for when, kind, title, group, url, pk in todo %}<li><span><a href="{% url url pk %}">{{ title }}</a> <span class="soft small">{{ kind }}, {{ group.course.title }}</span></span><span class="small">until {{ when }}</span></li>{% endfor %}</ul></section>{% endif %}
+<div class="grid">{% for group, marks, final in cards %}
+  <section class="card"><h2><a href="{% url 'class' group.pk %}">{{ group.course.title }}</a></h2><p class="soft small">{{ group.course.code }}, {{ group.name }}</p>
+  {% marks_bar marks final %}<p class="small"><a href="{% url 'student_marks' marks.enrolment.pk %}">See where these marks come from</a></p></section>
+{% empty %}<div class="card">You are not in a class yet.</div>{% endfor %}</div>
+{% endblock %}

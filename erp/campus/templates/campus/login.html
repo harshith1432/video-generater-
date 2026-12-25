@@ -1,0 +1,25 @@
+{% extends "campus/base.html" %}{% load show %}
+{% block title %}Sign in{% endblock %}{% block width %}narrow{% endblock %}
+{% block main %}
+<h1>Campus</h1>
+<p class="soft">Courses, lesson videos, tests, activities and marks.</p>
+{% if demo %}
+<div class="card">
+  <h2>Choose who you want to be</h2>
+  <div class="enter">
+    {% for person in people %}
+    <form method="post" action="{% url 'demo_login' %}">{% csrf_token %}<input type="hidden" name="person" value="{{ person.pk }}">
+      <button>{{ person.name }}<small>{{ person.get_role_display }}</small></button></form>
+    {% endfor %}
+  </div>
+</div>
+{% else %}
+<form class="card" method="post">{% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.GET.next }}">
+  {% if form.errors %}<div class="note error" role="alert">The username or the password is wrong.</div>{% endif %}
+  {% field form.username %}{% field form.password %}
+  <button>Sign in</button>
+</form>
+<p class="small soft">No account, or password forgotten? The administrator can help you.</p>
+{% endif %}
+{% endblock %}

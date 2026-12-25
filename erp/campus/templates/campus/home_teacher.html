@@ -1,0 +1,20 @@
+{% extends "campus/base.html" %}
+{% block title %}Home{% endblock %}
+{% block main %}
+<h1>Waiting for you</h1>
+<p class="soft">Students see nothing the system made until you have checked it.</p>
+{% if nothing %}<div class="card">Nothing waits for you now.</div>{% else %}
+<div class="grid">
+  {% if waiting.videos %}<section class="card"><h2>Videos to check</h2><ul class="list">{% for topic in waiting.videos %}<li><a href="{% url 'topic' topic.pk %}">{{ topic.title }}</a><span class="soft small">{{ topic.module.course.code }}</span></li>{% endfor %}</ul></section>{% endif %}
+  {% if waiting.drafts %}<section class="card"><h2>Questions to check</h2><ul class="list">{% for row in waiting.drafts %}<li><a href="{% url 'topic' row.topic_id %}#questions">{{ row.topic__title }}</a><span class="soft small">{{ row.number }} in {{ row.topic__module__course__code }}</span></li>{% endfor %}</ul></section>{% endif %}
+  {% if waiting.submissions %}<section class="card"><h2>Work to mark</h2><ul class="list">{% for item in waiting.submissions %}<li><a href="{% url 'submission' item.pk %}">{{ item.enrolment.student }}: {{ item.activity.title }}</a>{% if item.late %}<span class="state you">Late</span>{% endif %}<span class="soft small">{{ item.handed_in_at|date:"j M" }}</span></li>{% endfor %}</ul></section>{% endif %}
+  {% if waiting.answers %}<section class="card"><h2>Written answers to mark</h2><ul class="list">{% for row in waiting.answers %}<li><a href="{% url 'assessment' row.item__assessment_id %}#written">{{ row.item__assessment__title }}</a><span class="soft small">{{ row.number }} answers</span></li>{% endfor %}</ul></section>{% endif %}
+  {% if waiting.questions %}<section class="card"><h2>Students asking about a mark</h2><ul class="list">{% for item in waiting.questions %}<li><a href="{% url 'student_marks' item.entry.enrolment_id %}#asked">{{ item.entry.enrolment.student }}</a><span class="soft small">{{ item.entry.assessment.title }}{{ item.entry.activity.title }}</span></li>{% endfor %}</ul></section>{% endif %}
+</div>{% endif %}
+<h2>Your classes</h2>
+<div class="grid">{% for group in classes %}
+  <section class="card"><h3><a href="{% url 'class' group.pk %}">{{ group.course.title }}</a></h3>
+  <p class="soft small">{{ group.course.code }}, {{ group.name }}, {{ group.number }} student{{ group.number|pluralize }}</p>
+  <div class="row small"><a href="{% url 'marks' group.pk %}">Marks</a><a href="{% url 'course' group.course_id %}">Topics and videos</a></div></section>
+{% empty %}<div class="card">You have no classes yet. The administrator adds you to a class.</div>{% endfor %}</div>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "campus/base.html" %}{% load show %}
+{% block title %}Marks{% endblock %}
+{% block main %}
+<div class="crumbs"><a href="{% url 'class' group.pk %}">{{ group }}</a></div>
+<div class="head"><div><h1>Marks</h1><span class="soft">Choose a student to see where each mark comes from.</span></div><a class="button plain" href="{% url 'marks_csv' group.pk %}">Download as a table</a></div>
+<div class="card table"><table><thead><tr><th>Student</th>{% for part in rows.0.parts %}<th class="n">{{ part.name }} ({{ part.weight }})</th>{% endfor %}<th class="n">So far</th>{% if released %}<th class="n">Final</th>{% endif %}</tr></thead><tbody>
+{% for row in rows %}<tr><td><a href="{% url 'student_marks' row.enrolment.pk %}">{{ row.enrolment.student }}</a></td>{% for part in row.parts %}<td class="n">{{ part.marks|num }}</td>{% endfor %}<td class="n"><strong>{{ row.total|num }}</strong> of {{ row.possible }}</td>{% if released %}<td class="n">{{ row.released.total|default_if_none:"–" }}{% if row.changed %} <span class="state you">now {{ row.final }}</span>{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody></table></div>
+<section class="card"><h2>Final marks</h2>
+{% if missing %}<p>Before the final marks can be released:</p><ul>{% for text in missing %}<li>{{ text }}</li>{% endfor %}</ul>
+{% else %}<p>Everything is marked. Look at the table once more, then release.</p><form method="post" action="{% url 'release' group.pk %}" data-ask="Release the final marks to all students of this class?">{% csrf_token %}<button>{% if released %}Release again with the changes{% else %}Release the final marks{% endif %}</button></form>{% endif %}</section>
+{% endblock %}

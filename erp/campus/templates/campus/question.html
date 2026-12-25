@@ -1,0 +1,8 @@
+{% extends "campus/base.html" %}
+{% block title %}Change a question{% endblock %}{% block width %}narrow{% endblock %}
+{% block main %}
+<div class="crumbs"><a href="{% url 'topic' topic.pk %}">{{ topic.title }}</a></div><h1>Change a question</h1>
+<p class="soft">Quizzes that already use the old wording keep it, so marks stay fair.</p>
+<form class="card" method="post">{% csrf_token %}<select name="kind" data-kind hidden><option value="{{ question.kind }}">{{ question.get_kind_display }}</option></select>
+{% include "campus/bits/question_fields.html" with uid="one" %}<button>Save and approve</button></form>
+{% endblock %}

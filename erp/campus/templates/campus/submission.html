@@ -1,0 +1,11 @@
+{% extends "campus/base.html" %}{% load show %}
+{% block title %}{{ this.enrolment.student }}{% endblock %}
+{% block main %}
+<div class="crumbs"><a href="{% url 'activity' item.pk %}">{{ item.title }}</a></div><div class="head"><h1>{{ this.enrolment.student }}</h1>{% if this.late %}<span class="state you">Late: keeps {{ item.late_keeps }}%</span>{% else %}<span class="state good">On time</span>{% endif %}</div>
+{% if this != newest %}<div class="note you">This is an older version. <a href="{% url 'submission' newest.pk %}">Open the newest one</a></div>{% endif %}
+<div class="two"><section class="card"><h2>Version {{ this.version }}, {{ this.handed_in_at }}</h2>{% if this.text %}<p class="lesson">{{ this.text }}</p>{% endif %}<ul class="list">{% for file in this.files.all %}<li><a href="{% url 'submission_file' file.pk %}">{{ file.name }}</a><span class="small soft">{{ file.size|size }}</span></li>{% endfor %}</ul>
+{% if versions|length > 1 %}<p class="small">All versions: {% for version in versions %}<a href="{% url 'submission' version.pk %}">{{ version.version }}</a> {% endfor %}</p>{% endif %}</section>
+<form class="card" method="post"><h2>Marks</h2>{% csrf_token %}{% for row in rubric %}<div class="row between field"><label for="r{{ row.pk }}">{{ row.text }}</label><span><input id="r{{ row.pk }}" class="marks" name="row_{{ row.pk }}" value="{% if row.given %}{{ row.given|num }}{% endif %}" inputmode="decimal" required> of {{ row.max_marks|num }}</span></div>{% endfor %}
+<div class="field"><label for="comment">Comment for the student</label><textarea id="comment" name="comment">{{ entry.comment }}</textarea></div>
+{% if entry %}<p class="small">Marked now: {{ entry.marks|num }} of {{ entry.max_marks|num }}.</p><div class="field"><label for="reason">Reason for the change</label><input type="text" id="reason" name="reason" required></div>{% endif %}<button>{% if entry %}Correct the marks{% else %}Save marks{% endif %}</button><p class="small soft">The student sees them at once.</p></form></div>
+{% endblock %}

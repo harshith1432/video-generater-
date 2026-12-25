@@ -1,0 +1,9 @@
+{% extends "campus/base.html" %}
+{% block title %}Home{% endblock %}
+{% block main %}
+<div class="head"><h1>University overview</h1><a class="button" href="{% url 'import' %}">Import courses or people</a></div>
+<div class="card"><dl class="numbers">{% for name, value in numbers.items %}<div><dt>{{ name }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl></div>
+<div class="card"><h2>Videos</h2>
+  <dl class="numbers"><div><dt>Waiting</dt><dd>{{ jobs.queued|default:0 }}</dd></div><div><dt>Being made</dt><dd>{{ jobs.running|default:0 }}</dd></div><div><dt>Made</dt><dd>{{ jobs.made|default:0 }}</dd></div><div><dt>Stopped with a problem</dt><dd>{{ jobs.failed|default:0 }}</dd></div></dl>
+  <p class="small"><a href="{% url 'queue' %}">Open the video queue</a></p></div>
+{% endblock %}

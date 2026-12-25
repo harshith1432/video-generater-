@@ -1,0 +1,7 @@
+{% extends "campus/base.html" %}{% load show %}
+{% block title %}{{ item.title }}{% endblock %}{% block width %}narrow{% endblock %}
+{% block main %}
+<div class="crumbs"><a href="{% url 'class' group.pk %}">{{ group }}</a></div><h1>{{ item.title }}</h1><p class="soft">{{ item.module }}. Out of {{ most|num }} marks. Leave a box empty if there is no mark yet.</p>
+<form class="card" method="post">{% csrf_token %}<input type="hidden" name="max" value="{{ most }}"><ul class="list">{% for person in people %}<li><label for="p{{ person.pk }}">{{ person.student }}</label><input id="p{{ person.pk }}" class="marks" name="marks_{{ person.pk }}" inputmode="decimal" value="{% if person.entry %}{{ person.entry.marks|num }}{% endif %}"></li>{% endfor %}</ul>
+{% if item.marks_published_at %}<div class="field"><label for="reason">Reason, when you change a mark</label><input type="text" id="reason" name="reason"></div>{% endif %}<button>Save marks</button></form>
+{% endblock %}

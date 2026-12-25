@@ -1,0 +1,65 @@
+from django.contrib.auth.views import LogoutView
+from django.urls import path
+
+from campus.views import classes, content, people, student, work, worker
+
+urlpatterns = [
+    path("", people.home, name="home"),
+    path("sign-in/", people.login_page, name="login"),
+    path("sign-in/demo/", people.demo_login, name="demo_login"),
+    path("sign-out/", LogoutView.as_view(), name="logout"),
+    path("password/", people.password, name="password"),
+    path("people/", people.people, name="people"),
+    path("people/<int:pk>/", people.person, name="person"),
+    path("import/", people.import_page, name="import"),
+    path("import/<slug:kind>-example.csv", people.example, name="example"),
+    path("video-queue/", people.queue, name="queue"),
+    # courses and their content
+    path("courses/", content.courses, name="courses"),
+    path("courses/<int:pk>/", content.course, name="course"),
+    path("courses/<int:pk>/modules/", content.add_module, name="add_module"),
+    path("modules/<int:pk>/topics/", content.add_topic, name="add_topic"),
+    path("topics/<int:pk>/", content.topic, name="topic"),
+    path("topics/<int:pk>/video/", content.make_video, name="make_video"),
+    path("topics/<int:pk>/review/<int:video>/", content.review, name="review"),
+    path("topics/<int:pk>/questions/", content.add_question, name="add_question"),
+    path("topics/<int:pk>/drafts/", content.draft_questions, name="draft_questions"),
+    path("questions/<int:pk>/", content.question, name="question"),
+    path("video-files/<int:pk>.mp4", content.video_file, name="video_file"),
+    # classes
+    path("courses/<int:pk>/classes/", classes.new, name="new_class"),
+    path("classes/<int:pk>/", classes.show, name="class"),
+    path("classes/<int:pk>/plan/<int:plan>/", classes.plan, name="plan"),
+    path("classes/<int:pk>/weights/", classes.weights, name="weights"),
+    path("classes/<int:pk>/students/", classes.students, name="class_students"),
+    path("classes/<int:pk>/marks/", classes.marks_table, name="marks"),
+    path("classes/<int:pk>/marks.csv", classes.marks_csv, name="marks_csv"),
+    path("classes/<int:pk>/release/", classes.release, name="release"),
+    path("marks/<int:pk>/", classes.student_marks, name="student_marks"),
+    path("marks/entries/<int:pk>/correct/", classes.correct, name="correct"),
+    path("marks/entries/<int:pk>/ask/", classes.ask, name="ask"),
+    path("marks/questions/<int:pk>/", classes.answer, name="answer_question"),
+    # tests and activities, for the teacher
+    path("classes/<int:pk>/quizzes/new/", work.new_quiz, name="new_quiz"),
+    path("classes/<int:pk>/classwork/new/", work.new_classwork, name="new_classwork"),
+    path("classes/<int:pk>/activities/new/", work.new_activity, name="new_activity"),
+    path("tests/<int:pk>/", work.assessment, name="assessment"),
+    path("tests/<int:pk>/publish/", work.publish, name="publish"),
+    path("answers/<int:pk>/", work.mark_answer, name="mark_answer"),
+    path("activities/<int:pk>/", work.activity, name="activity"),
+    path("activities/<int:pk>/extend/<int:enrolment>/", work.extend, name="extend"),
+    path("submissions/<int:pk>/", work.submission, name="submission"),
+    path("submissions/files/<int:pk>/", work.submission_file, name="submission_file"),
+    # learning, for the student
+    path("classes/<int:pk>/topics/<int:topic>/", student.topic, name="learn"),
+    path("classes/<int:pk>/topics/<int:topic>/credit/", classes.credit, name="credit"),
+    path("classes/<int:pk>/watched/<int:part>/", student.watched, name="watched"),
+    path("tests/<int:pk>/take/", student.take, name="take"),
+    path("activities/<int:pk>/hand-in/", student.hand_in, name="hand_in"),
+    # video PCs
+    path("worker/lease", worker.lease),
+    path("worker/jobs/<int:job>/heartbeat", worker.heartbeat),
+    path("worker/jobs/<int:job>/parts/<int:number>", worker.part),
+    path("worker/jobs/<int:job>/result", worker.result),
+    path("worker/jobs/<int:job>/fail", worker.fail),
+]

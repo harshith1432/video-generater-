@@ -1,0 +1,7 @@
+{% extends "campus/base.html" %}
+{% block title %}Students{% endblock %}
+{% block main %}
+<div class="crumbs"><a href="{% url 'class' group.pk %}">{{ group }}</a></div><h1>Students</h1>
+<div class="two"><div class="card"><ul class="list">{% for row in rows %}<li><span><a href="{% url 'student_marks' row.pk %}">{{ row.student.name }}</a> <span class="soft small">{{ row.student.username }}</span></span><form method="post" data-ask="Take {{ row.student.name }} out of this class? The work and marks are kept.">{% csrf_token %}<input type="hidden" name="remove" value="{{ row.pk }}"><button class="link small">Take out</button></form></li>{% empty %}<li>No students yet.</li>{% endfor %}</ul></div>
+<form class="card" method="post"><h2>Add students</h2>{% csrf_token %}<div class="field"><label for="names">Usernames, with spaces or on separate lines</label><textarea id="names" name="usernames" required></textarea></div><button>Add</button></form></div>
+{% endblock %}

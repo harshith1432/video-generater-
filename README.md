@@ -103,6 +103,7 @@ Your own videos also work: put them, or the zip files of Google Takeout, in a fo
 | `tools/voice_teacher` | our own voice model: cloning, training and listening tests; the steps are at the top of `run.ps1` |
 | `tools/blender` | the script that draws 3D pictures in Blender |
 | `lessons/` | lesson plans |
+| `erp/` | the ERP: courses, teachers, students, tests and marks; a separate program with its own README |
 
 ## Licences of parts made by others
 

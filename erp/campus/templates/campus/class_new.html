@@ -1,0 +1,7 @@
+{% extends "campus/base.html" %}{% load show %}
+{% block title %}Start a class{% endblock %}{% block width %}narrow{% endblock %}
+{% block main %}
+<div class="crumbs"><a href="{% url 'course' course.pk %}">{{ course }}</a></div><h1>Start a class</h1>
+<p class="soft">A class is this course taught to one group of students. The modules share the time between start and end, and the teacher can change their dates.</p>
+<form class="card" method="post">{% csrf_token %}{% field form.name %}{% field form.starts_on %}{% field form.ends_on %}{% field form.teachers %}<button>Start the class</button></form>
+{% endblock %}

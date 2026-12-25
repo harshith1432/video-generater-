@@ -1,0 +1,12 @@
+{% extends "campus/base.html" %}{% load show %}
+{% block title %}People{% endblock %}
+{% block main %}
+<div class="head"><h1>People</h1><a class="button plain" href="{% url 'import' %}">Import a list</a></div>
+<div class="two"><div class="card">
+  <form class="row" role="search"><input type="search" name="q" value="{{ words }}" placeholder="Name or username" aria-label="Name or username">
+  <select name="role" aria-label="Role"><option value="">Everyone</option>{% for value, label in roles %}<option value="{{ value }}" {% if value == role %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="plain">Search</button></form>
+  <ul class="list">{% for person in rows %}<li><span><a href="{% url 'person' person.pk %}">{{ person.name }}</a> <span class="soft small">{{ person.username }}</span></span>{% if not person.is_active %}<span class="state bad">Closed</span>{% endif %}<span class="small">{{ person.get_role_display }}</span></li>{% empty %}<li>Nobody found.</li>{% endfor %}</ul>
+  {% include "campus/bits/pages.html" %}
+</div>
+<form class="card" method="post"><h2>Add one person</h2>{% csrf_token %}{% field form.name %}{% field form.username %}{% field form.role %}<button>Add person</button></form></div>
+{% endblock %}

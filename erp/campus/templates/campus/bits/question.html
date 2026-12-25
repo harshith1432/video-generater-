@@ -1,0 +1,3 @@
+<p>{{ question.text }}</p>
+{% if question.kind == "choice" %}<ul class="small">{% for option in question.options %}<li {% if option == question.answer %}class="answer-right"{% endif %}>{{ option }}{% if option == question.answer %} (right){% endif %}</li>{% endfor %}</ul>
+{% elif question.kind == "number" %}<p class="small answer-right">{{ question.answer }}</p>{% else %}<p class="small soft">Written answer, marked by you</p>{% endif %}

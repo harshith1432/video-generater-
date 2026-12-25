@@ -1,0 +1,19 @@
+{% extends "campus/base.html" %}{% load show %}
+{% block title %}{{ group }}{% endblock %}
+{% block main %}
+<div class="crumbs"><a href="{% url 'course' group.course_id %}">{{ group.course }}</a></div>
+<div class="head"><div><h1>{{ group.course.title }}, {{ group.name }}</h1><span class="soft">{{ group.starts_on }} to {{ group.ends_on }}. Teachers: {{ teachers|join:", " }}</span></div>
+<div class="row"><a class="button" href="{% url 'marks' group.pk %}">Marks</a><a class="button plain" href="{% url 'class_students' group.pk %}">{{ number }} student{{ number|pluralize }}</a></div></div>
+<div class="card row"><strong>Add</strong><a class="button plain" href="{% url 'new_quiz' group.pk %}">Quiz</a><a class="button plain" href="{% url 'new_classwork' group.pk %}">Oral, game or class test</a><a class="button plain" href="{% url 'new_activity' group.pk %}">Activity or project</a></div>
+{% for plan in plans %}<section class="card"><div class="row between"><h2>{{ plan.module }}</h2><span class="soft small">{{ plan.opens_on|date:"j M" }} to {{ plan.due_on|date:"j M" }}, {{ plan.ready }} of {{ plan.module.topics.all|length }} topics ready</span></div>
+  <ul class="list">
+    {% for topic in plan.module.topics.all %}{% if topic.published_at %}<li><a href="{% url 'learn' group.pk topic.pk %}">{{ topic.title }}</a><a class="small" href="{% url 'credit' group.pk topic.pk %}">Who has seen it</a></li>{% else %}<li><span class="soft">{{ topic.title }}</span><a class="small" href="{% url 'topic' topic.pk %}">Not ready for students</a></li>{% endif %}{% endfor %}
+    {% for test in plan.tests %}<li><a href="{% url 'assessment' test.pk %}">{{ test.title }}</a><span class="small soft">{% if test.kind == "quiz" %}Quiz until {{ test.closes_at|date:"j M" }}{% else %}Class work{% endif %}</span>{% if test.marks_published_at %}<span class="state good">Marks published</span>{% elif test.is_over %}<span class="state you">Publish the marks</span>{% endif %}</li>{% endfor %}
+    {% for item in plan.work %}<li><a href="{% url 'activity' item.pk %}">{{ item.title }}</a><span class="small soft">Activity until {{ item.due_at|date:"j M" }}, {{ item.max_marks|num }} marks</span></li>{% endfor %}
+  </ul>
+  <details class="small"><summary>Change the dates</summary><form class="row" method="post" action="{% url 'plan' group.pk plan.pk %}">{% csrf_token %}<label>Opens {{ plan.form.opens_on }}</label><label>Finish by {{ plan.form.due_on }}</label><button class="plain">Save</button></form></details></section>{% empty %}<div class="card">This course has no modules yet. <a href="{% url 'course' group.course_id %}">Add them first.</a></div>{% endfor %}
+<section class="card"><h2>The 100 marks</h2>
+{% if locked %}<p>Watching {{ group.watch_weight }}, teacher {{ group.teacher_weight }}, activities {{ group.activity_weight }}. This can't change any more, because marks have been given.</p>
+{% else %}<form class="row" method="post" action="{% url 'weights' group.pk %}">{% csrf_token %}{% for item in weights %}<label>{{ item.label }} {{ item }}</label>{% endfor %}<button class="plain">Save</button></form>{% endif %}
+<p class="small soft">Every module counts the same inside each part. Watching: 70% for how much was seen, 30% for finishing in time.</p></section>
+{% endblock %}

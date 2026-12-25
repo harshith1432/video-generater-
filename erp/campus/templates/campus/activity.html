@@ -1,0 +1,9 @@
+{% extends "campus/base.html" %}{% load show %}
+{% block title %}{{ item.title }}{% endblock %}
+{% block main %}
+<div class="crumbs"><a href="{% url 'class' group.pk %}">{{ group }}</a></div><h1>{{ item.title }}</h1><p class="soft">{{ item.module }}. Due {{ item.due_at }}. Late work keeps {{ item.late_keeps }}% of its marks.</p>
+<div class="two"><section class="card"><h2>Students</h2><ul class="list">{% for person in people %}<li><span>{% if person.submission %}<a href="{% url 'submission' person.submission.pk %}">{{ person.student }}</a>{% else %}{{ person.student }}{% endif %}{% if person.extension %} <span class="small soft">more time until {{ person.extension.due_at|date:"j M" }}</span>{% endif %}</span>
+  {% if person.submission.late %}<span class="state you">Late</span>{% endif %}{% if person.entry %}<strong>{{ person.entry.marks|num }} of {{ person.entry.max_marks|num }}</strong>{% elif person.submission %}<span class="state you">To mark</span>{% else %}<span class="small soft">Nothing yet</span>{% endif %}
+  {% if not person.entry %}<details class="small"><summary>More time</summary><form class="row" method="post" action="{% url 'extend' item.pk person.pk %}">{% csrf_token %}<input type="datetime-local" name="due_at" aria-label="New date" required><input name="reason" aria-label="Reason" placeholder="Reason" required><button class="plain">Give</button></form></details>{% endif %}</li>{% endfor %}</ul></section>
+<section class="card"><h2>Task</h2><p class="lesson">{{ item.brief }}</p><ul>{% for row in item.rubric.all %}<li>{{ row.text }}: {{ row.max_marks|num }}</li>{% endfor %}</ul></section></div>
+{% endblock %}

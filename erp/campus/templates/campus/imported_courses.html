@@ -1,0 +1,8 @@
+{% extends "campus/base.html" %}
+{% block title %}Imported{% endblock %}{% block width %}narrow{% endblock %}
+{% block main %}
+<h1>The courses are imported</h1>
+<div class="card"><dl class="numbers"><div><dt>Courses in the file</dt><dd>{{ result.courses }}</dd></div><div><dt>Modules</dt><dd>{{ result.modules }}</dd></div><div><dt>New topics</dt><dd>{{ result.new }}</dd></div><div><dt>Changed topics</dt><dd>{{ result.changed }}</dd></div>{% if asked is not None %}<div><dt>Videos asked for</dt><dd>{{ asked }}</dd></div>{% endif %}</dl></div>
+{% if result.without_text %}<div class="note you">{{ result.without_text }} topics have no lesson text yet. A video needs one.</div>{% endif %}
+<a class="button" href="{% url 'courses' %}">See the courses</a>
+{% endblock %}

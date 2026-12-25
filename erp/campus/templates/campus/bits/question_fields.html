@@ -1,0 +1,10 @@
+<div class="field"><label for="text{{ uid }}">Question</label><textarea id="text{{ uid }}" name="text" required>{{ question.text }}</textarea></div>
+<div data-for="choice">
+  <p class="small soft">Write the answers and mark the right one.</p>
+  {% for option in options %}{# four boxes #}
+  <div class="field row"><input type="radio" name="right" value="{{ forloop.counter0 }}" aria-label="Answer {{ forloop.counter }} is right" {% if option and option == question.answer %}checked{% endif %}>
+  <input type="text" name="option" value="{{ option }}" aria-label="Answer {{ forloop.counter }}" maxlength="300"></div>
+  {% endfor %}
+</div>
+<div data-for="number"><div class="field"><label for="answer{{ uid }}">Right number</label><input id="answer{{ uid }}" type="text" name="answer" inputmode="decimal" value="{{ question.answer }}" maxlength="50"></div></div>
+<div class="field"><label for="why{{ uid }}">Explanation students see after the quiz</label><input id="why{{ uid }}" type="text" name="explanation" value="{{ question.explanation }}"></div>

@@ -1,0 +1,10 @@
+{% extends "campus/base.html" %}{% load show %}
+{% block title %}{{ group.course.title }}{% endblock %}
+{% block main %}
+<h1>{{ group.course.title }}</h1><p class="soft">{{ group.course.code }}, {{ group.name }}</p>
+<div class="card">{% marks_bar marks final %}<p class="small"><a href="{% url 'student_marks' marks.enrolment.pk %}">See where these marks come from</a></p></div>
+{% for plan in plans %}<section class="card"><div class="row between"><h2>{{ plan.module }}</h2><span class="small soft">{% if plan.is_open %}Finish by {{ plan.due_on }}{% else %}Opens {{ plan.opens_on }}{% endif %}</span></div>
+  <ul class="list">{% for topic in plan.topics %}<li>{% if topic.published_at and plan.is_open %}<a href="{% url 'learn' group.pk topic.pk %}">{{ topic.title }}</a>{% if topic.seen.done %}<span class="state good">Finished</span>{% elif topic.seen.percent %}<span class="small soft">{{ topic.seen.percent }}% seen</span>{% else %}<span class="small soft">Watch</span>{% endif %}{% else %}<span class="soft">{{ topic.title }}</span>{% if plan.is_open %}<span class="small soft">Coming soon</span>{% endif %}{% endif %}</li>{% endfor %}
+  {% for line in plan.tests %}<li>{% if line.source.kind == "quiz" %}<a href="{% url 'take' line.source.pk %}">{{ line.text }}</a>{% else %}<span>{{ line.text }}</span>{% endif %}<span class="small soft">{% if line.got is not None %}{{ line.got|num }} of {{ line.out_of|num }}{% elif line.source.is_open %}Open until {{ line.source.closes_at }}{% elif line.source.is_over %}Waiting for marks{% elif line.source.opens_at %}Opens {{ line.source.opens_at }}{% endif %}</span></li>{% endfor %}
+  {% for line in plan.work %}<li><a href="{% url 'hand_in' line.source.pk %}">{{ line.text }}</a><span class="small soft">{% if line.got is not None %}{{ line.got|num }} of {{ line.out_of|num }}{% if not line.entry %}, {{ line.note }}{% endif %}{% else %}{{ line.note }}{% endif %}</span></li>{% endfor %}</ul></section>{% endfor %}
+{% endblock %}

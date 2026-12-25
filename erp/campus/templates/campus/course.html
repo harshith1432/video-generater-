@@ -1,0 +1,13 @@
+{% extends "campus/base.html" %}
+{% block title %}{{ course.title }}{% endblock %}
+{% block main %}
+<div class="crumbs"><a href="{% url 'courses' %}">Courses</a></div>
+<div class="head"><div><h1>{{ course.title }}</h1><span class="soft">{{ course.code }}{% if course.department %}, {{ course.department }}{% endif %}</span></div>
+{% if user.is_admin %}<a class="button" href="{% url 'new_class' course.pk %}">Start a class</a>{% endif %}</div>
+{% if classes %}<p>Classes: {% for group in classes %}<a href="{% url 'class' group.pk %}">{{ group.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+{% for module in modules %}<section class="card"><h2>{{ module }}</h2>
+  <ul class="list">{% for topic in module.topics.all %}<li><a href="{% url 'topic' topic.pk %}">{{ topic.position }}. {{ topic.title }}</a>{% if topic.drafts %}<span class="state you">{{ topic.drafts }} questions to check</span>{% endif %}{% if topic.approved %}<span class="small soft">{{ topic.approved }} questions</span>{% endif %}<span class="state {{ topic.colour }}">{{ topic.state }}</span></li>{% endfor %}</ul>
+  <form class="row" method="post" action="{% url 'add_topic' module.pk %}">{% csrf_token %}<input name="title" placeholder="Title of a new topic" aria-label="Title of a new topic" maxlength="200" required><button class="plain">Add topic</button></form></section>
+{% endfor %}
+<form class="card row" method="post" action="{% url 'add_module' course.pk %}">{% csrf_token %}<input name="title" placeholder="Title of a new module" aria-label="Title of a new module" maxlength="200" required><button class="plain">Add module</button></form>
+{% endblock %}

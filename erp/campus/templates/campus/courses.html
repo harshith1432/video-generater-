@@ -1,0 +1,11 @@
+{% extends "campus/base.html" %}{% load show %}
+{% block title %}Courses{% endblock %}
+{% block main %}
+<h1>Courses</h1>
+<div class="{% if user.is_admin %}two{% endif %}"><div class="card">
+  <form class="row" role="search"><input type="search" name="q" value="{{ words }}" placeholder="Code, title or department" aria-label="Code, title or department"><button class="plain">Search</button></form>
+  <ul class="list">{% for course in rows %}<li><span><a href="{% url 'course' course.pk %}">{{ course.title }}</a> <span class="soft small">{{ course.code }}{% if course.department %}, {{ course.department }}{% endif %}</span></span><span class="small soft">{{ course.numbers.modules_n|default:0 }} modules, {{ course.numbers.ready_n|default:0 }} of {{ course.numbers.topics_n|default:0 }} topics ready</span></li>{% empty %}<li>No course found.</li>{% endfor %}</ul>
+  {% include "campus/bits/pages.html" %}
+</div>
+{% if user.is_admin %}<form class="card" method="post"><h2>Add one course</h2>{% csrf_token %}{% field form.code %}{% field form.title %}{% field form.department %}<button>Add course</button></form>{% endif %}</div>
+{% endblock %}

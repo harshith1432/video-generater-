@@ -1,0 +1,8 @@
+{% extends "campus/base.html" %}
+{% block title %}Imported{% endblock %}{% block width %}narrow{% endblock %}
+{% block main %}
+<h1>The people are imported</h1>
+<p>{{ result.new }} are new, {{ result.known }} were already here, and {{ result.places }} places in classes are set.</p>
+{% if passwords %}<div class="note you">Copy these first passwords now. They are not shown again.</div>
+<div class="card table"><table><thead><tr><th>Username</th><th>Name</th><th>First password</th></tr></thead><tbody>{% for username, name, word in passwords %}<tr><td>{{ username }}</td><td>{{ name }}</td><td><code>{{ word }}</code></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% endblock %}

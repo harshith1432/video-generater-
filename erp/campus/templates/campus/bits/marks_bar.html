@@ -1,0 +1,6 @@
+{% load show %}
+{% if final %}<div class="total">{{ final.total }} <small>of 100, final</small></div>
+{% elif marks.possible %}<div class="total">{{ marks.total|num }} <small>of {{ marks.possible }} so far</small></div>
+{% else %}<div class="soft">No marks yet</div>{% endif %}
+<div class="bar" aria-hidden="true">{% for part in marks.parts %}{% if part.weight %}<span class="{{ part.key }}" data-grow="{{ part.weight }}"><i data-width="{{ part.percent }}"></i></span>{% endif %}{% endfor %}</div>
+<div class="key">{% for part in marks.parts %}<span class="{{ part.key }}">{{ part.name }} {{ part.marks|num }} of {{ part.weight }}</span>{% endfor %}</div>

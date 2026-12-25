@@ -1,0 +1,10 @@
+{% extends "campus/base.html" %}
+{% block title %}Video queue{% endblock %}
+{% block main %}
+<h1>Video queue</h1><p class="soft" data-refresh="15">Video PCs take their work from here, one lesson at a time.</p>
+<div class="card"><dl class="numbers">{% for label, number in states %}<div><dt>{{ label }}</dt><dd>{{ number }}</dd></div>{% endfor %}</dl></div>
+<div class="card"><h2>Video PCs</h2><ul class="list">{% for worker in workers %}<li><span>{{ worker.name }}</span>{% if worker.last_seen and worker.last_seen > silent %}<span class="state good">Connected</span>{% else %}<span class="state">Last seen {{ worker.last_seen|default:"never" }}</span>{% endif %}</li>{% empty %}<li>No video PC is connected yet.</li>{% endfor %}</ul></div>
+{% if running %}<div class="card"><h2>Being made</h2><ul class="list">{% for job in running %}<li><span>{{ job.video.title }}</span><span class="small soft">{{ job.leased_by.name }}: {{ job.step }}</span></li>{% endfor %}</ul></div>{% endif %}
+{% if failed %}<div class="card"><div class="row between"><h2>Stopped with a problem</h2><form method="post">{% csrf_token %}<button class="plain">Try all again</button></form></div><ul class="list">{% for job in failed %}<li><span>{{ job.video.title }}</span><span class="small problem">{{ job.error|truncatechars:200 }}</span></li>{% endfor %}</ul></div>{% endif %}
+{% if waiting %}<div class="card"><h2>Next in the queue</h2><ul class="list">{% for job in waiting %}<li><span>{{ job.video.title }}</span><span class="small soft">{{ job.step }}</span></li>{% endfor %}</ul></div>{% endif %}
+{% endblock %}

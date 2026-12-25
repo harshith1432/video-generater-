@@ -1,0 +1,7 @@
+{% extends "campus/base.html" %}
+{% block title %}{{ topic.title }}{% endblock %}
+{% block main %}
+<div class="crumbs"><a href="{% url 'class' group.pk %}">{{ group }}</a></div><h1>Who has seen “{{ topic.title }}”</h1>
+<p class="soft">A student who can't use the video can study the lesson text and show you what they learned. Give the credit here, and it counts like a finished video.</p>
+<div class="card"><ul class="list">{% for row in rows %}<li><span>{{ row.student }}</span>{% if row.seen.credit %}<span class="small">Credit: {{ row.seen.credit.reason }}</span>{% elif row.seen.finished_at %}<span class="state good">Finished {{ row.seen.finished_at|date:"j M" }}</span>{% else %}<span class="small soft">{{ row.seen.percent }}% seen</span><details class="small"><summary>Give credit</summary><form class="row" method="post">{% csrf_token %}<input type="hidden" name="student" value="{{ row.pk }}"><input name="reason" aria-label="How the topic was studied" placeholder="How was it studied?" required><button class="plain">Give</button></form></details>{% endif %}</li>{% endfor %}</ul></div>
+{% endblock %}

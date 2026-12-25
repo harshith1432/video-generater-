@@ -1,0 +1,11 @@
+{% extends "campus/base.html" %}{% load show %}
+{% block title %}{{ item.title }}{% endblock %}
+{% block main %}
+<div class="crumbs"><a href="{% url 'class' group.pk %}">{{ group }}</a></div>
+<div class="head"><div><h1>{{ item.title }}</h1><span class="soft">{{ item.module }}. {{ item.opens_at }} to {{ item.closes_at }}, {{ out_of|num }} marks</span></div>
+{% if item.marks_published_at %}<span class="state good">Marks published</span>{% elif item.is_over %}<form method="post" action="{% url 'publish' item.pk %}" data-ask="Publish the marks? Students who did not take the quiz get 0.">{% csrf_token %}<button>Publish the marks</button></form>{% else %}<span class="state">Marks can be published after it closes</span>{% endif %}</div>
+<div class="two"><div>{% if written %}<section class="card" id="written"><h2>Written answers</h2>{% for answer in written %}<div class="card" id="answer{{ answer.pk }}"><p class="small soft">{{ answer.attempt.enrolment.student }}: {{ answer.item.question.text }}</p><p class="lesson">{{ answer.response|default:"(empty)" }}</p>
+  {% if item.marks_published_at %}{{ answer.marks|num }} of {{ answer.item.marks|num }}{% else %}<form class="row" method="post" action="{% url 'mark_answer' answer.pk %}">{% csrf_token %}<input class="marks" name="marks" value="{% if answer.marks is not None %}{{ answer.marks|num }}{% endif %}" aria-label="Marks" inputmode="decimal" required> of {{ answer.item.marks|num }}<button class="plain">Save</button></form>{% endif %}</div>{% endfor %}</section>{% endif %}
+  <section class="card"><h2>Questions</h2>{% for row in items %}<div class="card">{% include "campus/bits/question.html" with question=row.question %}<span class="small soft">{{ row.marks|num }} marks</span></div>{% endfor %}</section></div>
+<section class="card"><h2>Students</h2><ul class="list">{% for person in people %}<li><a href="{% url 'student_marks' person.pk %}">{{ person.student }}</a>{% if person.entry %}<strong>{{ person.entry.marks|num }}</strong>{% elif person.attempt.handed_in_at %}<span>{{ person.got|num }}{% if not person.ready %} <span class="state you">not all marked</span>{% endif %}</span>{% elif person.attempt %}<span class="small soft">Started</span>{% else %}<span class="small soft">Not taken</span>{% endif %}</li>{% endfor %}</ul></section></div>
+{% endblock %}

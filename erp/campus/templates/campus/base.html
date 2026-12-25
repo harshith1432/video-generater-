@@ -1,0 +1,36 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Courses{% endblock %} | Campus</title>
+  <link rel="stylesheet" href="{% static 'campus/style.css' %}">
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  {% if demo %}<div class="demo">Try-out version. Every person, course and mark here is made up.</div>{% endif %}
+  {% if user.is_authenticated %}
+  <header class="top"><nav aria-label="Main">
+    <a class="name" href="{% url 'home' %}">Campus</a>
+    <a href="{% url 'home' %}">Home</a>
+    {% if not user.is_student %}<a href="{% url 'courses' %}">Courses</a>{% endif %}
+    {% if user.is_admin %}
+    <a href="{% url 'people' %}">People</a>
+    <a href="{% url 'import' %}">Import</a>
+    <a href="{% url 'queue' %}">Video queue</a>
+    {% endif %}
+    <div class="who">
+      <span>{{ user.name }} <span class="soft small">{{ user.get_role_display }}</span></span>
+      {% if not demo %}<a href="{% url 'password' %}">Password</a>{% endif %}
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link">{% if demo %}Change person{% else %}Sign out{% endif %}</button></form>
+    </div>
+  </nav></header>
+  {% endif %}
+  <main class="{% block width %}{% endblock %}">
+    {% for message in messages %}<div class="note {{ message.tags }}" role="status">{{ message }}</div>{% endfor %}
+    {% block main %}{% endblock %}
+  </main>
+  <script src="{% static 'campus/page.js' %}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

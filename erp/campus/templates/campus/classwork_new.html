@@ -1,0 +1,6 @@
+{% extends "campus/base.html" %}{% load show %}
+{% block title %}Class work{% endblock %}{% block width %}narrow{% endblock %}
+{% block main %}
+<div class="crumbs"><a href="{% url 'class' group.pk %}">{{ group }}</a></div><h1>Oral, game or class test</h1><p class="soft">For anything that happens in the room. You type the marks.</p>
+<form class="card" method="post">{% csrf_token %}{% field form.title %}{% field form.module %}{% field form.max_marks %}<button>Go to the marks</button></form>
+{% endblock %}

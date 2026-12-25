@@ -1,0 +1,12 @@
+{% extends "campus/base.html" %}{% load show %}
+{% block title %}{{ quiz.title }}{% endblock %}{% block width %}narrow{% endblock %}
+{% block main %}
+<div class="crumbs"><a href="{% url 'class' group.pk %}">{{ group.course.title }}</a></div><h1>{{ quiz.title }}</h1><p class="soft">{{ items|length }} questions, {{ out_of|num }} marks. Open until {{ quiz.closes_at }}.</p>
+{% if answering %}<form class="card" method="post" data-ask="Hand in the quiz? You can't change it afterwards.">{% csrf_token %}{% for item in items %}<fieldset class="choices"><legend>{{ forloop.counter }}. {{ item.question.text }} <span class="soft small">({{ item.marks|num }})</span></legend>
+  {% if item.question.kind == "choice" %}{% for option in item.question.options %}<label><input type="radio" name="item_{{ item.pk }}" value="{{ option }}"> {{ option }}</label>{% endfor %}{% elif item.question.kind == "number" %}<input name="item_{{ item.pk }}" inputmode="decimal" aria-label="Your number">{% else %}<textarea name="item_{{ item.pk }}" aria-label="Your answer"></textarea>{% endif %}</fieldset>{% endfor %}<button>Hand in</button></form>
+{% elif entry %}<div class="card"><div class="total">{{ entry.marks|num }} <small>of {{ entry.max_marks|num }}</small></div>{% if entry.reason %}<p>{{ entry.reason }}</p>{% endif %}<p class="small"><a href="{% url 'student_marks' enrolment.pk %}">All your marks</a></p></div>
+  {% for item in items %}<div class="card"><p>{{ item.question.text }}</p><p>Your answer: {{ item.given.response|default:"none" }} <span class="soft">({{ item.given.marks|num }} of {{ item.marks|num }})</span></p>{% if item.question.answer %}<p class="answer-right">Right answer: {{ item.question.answer }}</p>{% endif %}{% if item.question.explanation %}<p class="soft">{{ item.question.explanation }}</p>{% endif %}</div>{% endfor %}
+{% elif attempt.handed_in_at %}<div class="note">You handed this in on {{ attempt.handed_in_at }}. Your teacher publishes the marks after the quiz closes.</div>
+{% elif quiz.is_open %}<div class="card"><p>You can hand it in once. Your answers are saved only when you press “Hand in”, so keep this page open.</p><form method="post">{% csrf_token %}<input type="hidden" name="do" value="start"><button>Start the quiz</button></form></div>
+{% else %}<div class="note you">{% if quiz.is_over %}This quiz is closed.{% else %}This quiz opens on {{ quiz.opens_at }}.{% endif %}</div>{% endif %}
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "campus/base.html" %}{% load show %}
+{% block title %}New activity{% endblock %}{% block width %}narrow{% endblock %}
+{% block main %}
+<div class="crumbs"><a href="{% url 'class' group.pk %}">{{ group }}</a></div><h1>New activity or project</h1>
+<form class="card" method="post">{% csrf_token %}{% for problem in form.non_field_errors %}<div class="problem">{{ problem }}</div>{% endfor %}{% field form.title %}{% field form.module %}{% field form.brief %}{% field form.due_at %}{% field form.late_keeps %}
+<h2>What gives marks</h2><p class="small soft">Students see this list before they start.</p>{% for text, value in rows %}<div class="field row"><input type="text" name="row" value="{{ text }}" aria-label="Line {{ forloop.counter }}" maxlength="200"><input class="marks" name="row_marks" value="{{ value }}" aria-label="Marks for line {{ forloop.counter }}" inputmode="decimal"></div>{% endfor %}<button>Assign to students</button></form>
+{% endblock %}

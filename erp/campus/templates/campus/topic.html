@@ -1,0 +1,35 @@
+{% extends "campus/base.html" %}{% load show %}
+{% block title %}{{ topic.title }}{% endblock %}
+{% block main %}
+<div class="crumbs"><a href="{% url 'course' topic.module.course_id %}">{{ topic.module.course }}</a> / {{ topic.module }}</div>
+<div class="head"><h1>{{ topic.title }}</h1><span class="state {{ colour }}">{{ state }}</span></div>
+<div class="two"><div>
+  {% if video.made_at %}<section class="card"><h2>{% if video.pk == topic.video_id %}The video students see{% else %}Check this video{% endif %}</h2>
+    {% if video.stand_in %}<div class="note you">This is a stand-in: it only shows the text. It is here to try the steps until the video models are connected.</div>{% endif %}
+    {% if video.notes %}<div class="note you">{{ video.notes }}</div>{% endif %}
+    {% for part in video.parts.all %}<p><video controls preload="metadata" src="{% url 'video_file' part.pk %}"></video></p>{% endfor %}
+    {% if video.pk != topic.video_id %}
+    <form method="post" action="{% url 'review' topic.pk video.pk %}">{% csrf_token %}<input type="hidden" name="decision" value="approve"><button>Show it to students</button></form>
+    <details class="small"><summary>Send it back</summary><form method="post" action="{% url 'review' topic.pk video.pk %}">{% csrf_token %}<input type="hidden" name="decision" value="back"><div class="field"><label for="note">What is wrong?</label><input type="text" id="note" name="note" required></div><button class="danger">Send back and make a new one</button></form></details>
+    {% endif %}</section>
+  {% elif waiting %}<div class="note you" data-refresh="6">{{ video.job.get_state_display }}{% if video.job.step %}: {{ video.job.step }}{% endif %}. You can go on with other work.</div>
+  {% elif video.job.state == "failed" %}<div class="note error">The video stopped: {{ video.job.error }}</div><form method="post" action="{% url 'make_video' topic.pk %}">{% csrf_token %}<p><button>Try again</button></p></form>{% endif %}
+  {% if topic.video_id and video.pk != topic.video_id %}<p class="small soft">Students still see the text and video you approved earlier, until you approve the new one.</p>{% endif %}
+  <form class="card" method="post"><h2>Lesson text</h2>{% csrf_token %}
+    <div class="field"><label for="title">Title</label><input type="text" id="title" name="title" value="{{ topic.title }}" maxlength="200" required></div>
+    <div class="field"><label for="lesson">What the video should teach, in your words</label><textarea id="lesson" name="lesson_text" rows="12">{{ topic.lesson_text }}</textarea></div>
+    <div class="row"><button name="make" value="1">Save and make the video</button><button class="plain">Only save</button></div></form>
+</div><div id="questions">
+  {% if drafts %}<section class="card"><h2>Questions to check</h2><p class="small soft">The system wrote these from the lesson text.</p>
+    {% for question in drafts %}<div class="card">{% include "campus/bits/question.html" %}
+      <form class="row" method="post" action="{% url 'question' question.pk %}">{% csrf_token %}<button name="do" value="approve">Use it</button><a class="button plain" href="{% url 'question' question.pk %}">Change</a><button class="danger" name="do" value="reject">Don't use</button></form></div>{% endfor %}</section>{% endif %}
+  <section class="card"><h2>Questions ready for quizzes</h2>
+    {% for question in approved %}<div class="card">{% include "campus/bits/question.html" %}<a class="small" href="{% url 'question' question.pk %}">Change</a></div>{% empty %}<p class="soft">None yet.</p>{% endfor %}
+    <details><summary>Write a question</summary><form method="post" action="{% url 'add_question' topic.pk %}">{% csrf_token %}
+      <div class="field"><label for="kind">Kind</label><select id="kind" name="kind" data-kind>{% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+      {% include "campus/bits/question_fields.html" with options=empty_options question=None uid="new" %}<button>Add question</button></form></details>
+    {% if topic.lesson_text %}<form method="post" action="{% url 'draft_questions' topic.pk %}">{% csrf_token %}<p><button class="plain">Let the system write some</button></p></form>{% endif %}
+  </section>
+  {% if reviews %}<section class="card small"><h2>Earlier checks</h2><ul class="list">{% for review in reviews %}<li><span>{{ review.get_decision_display }} by {{ review.teacher }}{% if review.note %}: {{ review.note }}{% endif %}</span><span class="soft">{{ review.at|date:"j M" }}</span></li>{% endfor %}</ul></section>{% endif %}
+</div></div>
+{% endblock %}

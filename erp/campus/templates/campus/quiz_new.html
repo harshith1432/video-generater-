@@ -1,0 +1,9 @@
+{% extends "campus/base.html" %}{% load show %}
+{% block title %}New quiz{% endblock %}
+{% block main %}
+<div class="crumbs"><a href="{% url 'class' group.pk %}">{{ group }}</a></div><h1>New quiz</h1>
+<form method="post">{% csrf_token %}<div class="two"><section class="card"><h2>Questions</h2>
+{% for problem in form.non_field_errors %}<div class="problem">{{ problem }}</div>{% endfor %}
+{% regroup questions by topic as topics %}{% for topic in topics %}<h3>{{ topic.grouper.module.position }}.{{ topic.grouper.position }} {{ topic.grouper.title }}</h3><ul class="list">{% for question in topic.list %}<li><label><input type="checkbox" name="question" value="{{ question.pk }}" {% if question.pk|stringformat:"d" in chosen %}checked{% endif %}> {{ question.text }}</label><label class="small">Marks <input class="marks" name="marks_{{ question.pk }}" value="1" inputmode="decimal"></label></li>{% endfor %}</ul>{% empty %}<p>No approved questions yet. Open a topic of this course to check or write some.</p>{% endfor %}</section>
+<section class="card">{% field form.title %}{% field form.module %}{% field form.opens_at %}{% field form.closes_at %}<button>Assign to students</button><p class="small soft">Each student can hand it in once. You publish the marks after it closes.</p></section></div></form>
+{% endblock %}

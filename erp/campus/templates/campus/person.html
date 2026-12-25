@@ -1,0 +1,11 @@
+{% extends "campus/base.html" %}
+{% block title %}{{ who.name }}{% endblock %}{% block width %}narrow{% endblock %}
+{% block main %}
+<div class="crumbs"><a href="{% url 'people' %}">People</a></div>
+<h1>{{ who.name }}</h1><p class="soft">{{ who.username }}, {{ who.get_role_display }}{% if not who.is_active %}, account closed{% endif %}</p>
+{% if classes %}<div class="card"><h2>Classes</h2><ul class="list">{% for group in classes %}<li><a href="{% url 'class' group.pk %}">{{ group }}</a></li>{% endfor %}</ul></div>{% endif %}
+<div class="card row">
+  <form method="post" data-ask="Give {{ who.name }} a new password? The old one stops working.">{% csrf_token %}<button class="plain">Give a new password</button><input type="hidden" name="do" value="password"></form>
+  <form method="post">{% csrf_token %}<input type="hidden" name="do" value="active"><button class="{% if who.is_active %}danger{% else %}plain{% endif %}">{% if who.is_active %}Close the account{% else %}Open the account again{% endif %}</button></form>
+</div>
+{% endblock %}

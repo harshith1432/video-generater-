@@ -1,0 +1,13 @@
+{% extends "campus/base.html" %}{% load static show %}
+{% block title %}{{ topic.title }}{% endblock %}
+{% block main %}
+<div class="crumbs"><a href="{% url 'class' group.pk %}">{{ group.course.title }}</a> / {{ topic.module }}</div>
+<div class="head"><h1>{{ topic.title }}</h1>{% if seen.credit %}<span class="state good">Your teacher gave you credit</span>{% elif plan %}<span class="soft small">Finish by {{ plan.due_on }}</span>{% endif %}</div>
+{% csrf_token %}
+{% for part in parts %}<section class="card" {% if user.is_student %}data-watch="{% url 'watched' group.pk part.pk %}" data-token="{{ csrf_token }}" data-seconds="{{ part.seconds|stringformat:'f' }}" data-every="{{ every }}" data-resume="{{ part.resume|stringformat:'f' }}" data-ranges="{{ part.ranges }}" data-percent-now="{{ part.percent }}"{% endif %}>
+  {% if parts|length > 1 %}<h2>Part {{ part.number }}</h2>{% endif %}<video controls preload="metadata" src="{% url 'video_file' part.pk %}"></video>
+  {% if user.is_student %}<div class="seen" aria-hidden="true"></div><div class="row between small soft"><span data-percent></span><span>{{ part.seconds|clock }}. Each second counts once, at up to double speed.</span></div><p class="problem" data-offline hidden>The last seconds could not be saved. Check your internet connection.</p>{% endif %}</section>{% endfor %}
+<section class="card"><h2>Read the lesson</h2><div class="lesson">{{ topic.published_text }}</div></section>
+{% if after %}<a class="button" href="{% url 'learn' group.pk after.pk %}">Next: {{ after.title }}</a>{% endif %}
+{% endblock %}
+{% block scripts %}{% if user.is_student %}<script src="{% static 'campus/watch.js' %}" defer></script>{% endif %}{% endblock %}

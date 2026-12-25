@@ -1,0 +1,21 @@
+{% extends "campus/base.html" %}
+{% block title %}Import{% endblock %}
+{% block main %}
+<h1>Import from a file</h1>
+<p class="soft">Use an Excel file (.xlsx) or a CSV file. If one row is wrong, nothing is changed and you see what to fix.</p>
+{% if problems %}<div class="note error" role="alert"><strong>Nothing was imported.</strong>{% for problem in problems %}
+{{ problem }}{% endfor %}</div>{% endif %}
+<div class="grid">
+<form class="card" method="post" enctype="multipart/form-data"><h2>Courses, modules and topics</h2>{% csrf_token %}<input type="hidden" name="kind" value="courses">
+  <p>One row for each topic. A module can have any number of topics. Rows that are already here are updated, and nothing is removed.</p>
+  <p class="small"><a href="{% url 'example' 'courses' %}">Download an example</a></p>
+  <div class="field"><input type="file" name="file" accept=".csv,.xlsx" aria-label="File with courses" required></div>
+  <div class="field"><label><input type="checkbox" name="videos" value="1" checked> Ask for a video of every topic that has a lesson text</label></div>
+  <button>Import courses</button></form>
+<form class="card" method="post" enctype="multipart/form-data"><h2>Teachers and students</h2>{% csrf_token %}<input type="hidden" name="kind" value="people">
+  <p>One row for each person and class. Make the classes first. You get a first password for every new person.</p>
+  <p class="small"><a href="{% url 'example' 'people' %}">Download an example</a></p>
+  <div class="field"><input type="file" name="file" accept=".csv,.xlsx" aria-label="File with people" required></div>
+  <button>Import people</button></form>
+</div>
+{% endblock %}
