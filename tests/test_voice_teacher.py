@@ -3,6 +3,7 @@
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -485,3 +486,11 @@ def test_a_thought_runs_on_until_its_sentence_ends():
     words = [{"text": "It", "pause_after": 0.25}, {"text": "shines.", "pause_after": 0.25}, {"text": "This", "pause_after": 0.5}]
     assert [word["pause_after"] for word in speak.flowing(words, "explain")] == [0, 0.25, 0.5]
     assert [word["pause_after"] for word in speak.flowing(words, "stress")] == [0.25, 0.25, 0.5]
+
+
+def test_kannada_has_feeling_and_english_is_steady(monkeypatch, tmp_path):
+    monkeypatch.setattr(speak, "Voice", lambda *_, **__: SimpleNamespace(rate=24000))
+    monkeypatch.setattr(expression, "possible", lambda: True)
+    assert speak.Speaker(tmp_path, "woman_1", "kn").expressive
+    assert not speak.Speaker(tmp_path, "woman_1", "en").expressive and not speak.Speaker(tmp_path, "woman_1", "hi").expressive
+    assert speak.Speaker(tmp_path, "woman_1", "en", expressive=True).expressive

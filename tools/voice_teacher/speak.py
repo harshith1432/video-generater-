@@ -64,10 +64,11 @@ def flowing(words: list[dict], delivery: str) -> list[dict]:
 
 class Speaker:
     def __init__(
-        self, model_dir: Path, voice: str, language: str, adapter: Path | None | str = "chosen", expressive: bool = False
+        self, model_dir: Path, voice: str, language: str, adapter: Path | None | str = "chosen", expressive: bool | None = None
     ):
         chosen = Voice(model_dir, voice) if adapter == "chosen" else Voice(model_dir, voice, adapter, trained=bool(adapter))
         self.voice, self.language = chosen, language
+        expressive = language in expression.LANGUAGES if expressive is None else expressive
         self.expressive = expressive and expression.possible()
         if expressive and not self.expressive:
             print("This ffmpeg has no rubberband, so the voice speaks without expression.", flush=True)
