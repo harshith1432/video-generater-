@@ -25,6 +25,7 @@ CORAL, GREEN, MUTED, PATH = "#FF7D6E", "#7FE3AC", "#A9B4D6", "#C6A2FF"
 FADE = 0.3
 HOLD = 1.5  # seconds a zoom stays close, at least
 
+HEADING_PLAIN, BODY_PLAIN = "VG Baloo", "VG Noto"
 HEADING = {"kn": "VG Baloo Tamma"}
 BODY = {"kn": "VG Noto Kannada"}
 FONTS = Path(__file__).parent / "fonts"
@@ -40,6 +41,22 @@ def prepare_manim() -> None:
         manimpango.register_font(str(font))
     m.config.media_dir = tempfile.mkdtemp(prefix="videogen_text_")
     m.config.verbosity = "ERROR"
+    load_fonts()
+
+
+def load_fonts() -> None:
+    """Load the added fonts once per program, not again for every text.
+
+    On Windows, manimpango gives all added fonts to Pango before every text. Pango then reads every font of the PC again and
+    keeps the old ones in memory: on one PC, 150 MB and 6 seconds for each text. Pango remembers the fonts after the first
+    text, so they can leave manimpango's list. Linux adds them in another way and does not have this problem.
+    """
+    added = {font for font in manimpango.registered_fonts if font.type == "win32"}
+    if added:
+        m.Text("a")
+        manimpango.registered_fonts.difference_update(added)
+        names = {HEADING_PLAIN, BODY_PLAIN, *HEADING.values(), *BODY.values()}
+        m.Text.font_list().extend(names)  # Manim keeps this list, and looks in it before it uses a font
 
 
 def ease(t: float, start: float, run: float) -> float:
@@ -176,7 +193,7 @@ class Stage:
         self, words: str, size: float, color: str | None = None, heading: bool = False, width: float | None = None, left=False
     ):
         color = color or self.theme.text
-        fonts, plain = (HEADING, "VG Baloo") if heading else (BODY, "VG Noto")
+        fonts, plain = (HEADING, HEADING_PLAIN) if heading else (BODY, BODY_PLAIN)
         font = fonts.get(self.language, plain)
 
         def make(content: str):
