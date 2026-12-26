@@ -20,6 +20,8 @@ WIDTH, HEIGHT = 128 / 9, 8.0
 AREAS = {  # x, y, width, height: a headline fits above them and a banner below
     "middle": (0, -0.2, 13.2, 5.0), "left": (-3.45, -0.2, 6.3, 5.0), "right": (3.45, -0.2, 6.3, 5.0), "top": (0, 1.15, 13.2, 2.3), "bottom": (0, -1.55, 13.2, 2.3),
 }  # fmt: skip
+PLACE_NAMES = {"lake": "field", "river": "field", "farm": "field", "village": "field", "garden": "field", "forest": "field", "park": "field", "road": "street", "city": "street", "school": "classroom", "kitchen": "home", "room": "home", "house": "home",
+               "hospital": "lab", "police": "office", "bank": "office", "market": "shop", "beach": "sea", "ocean": "sea", "moon": "space"}  # other words for a place
 PLACES = {  # sky or wall, ground or floor, hills or window
     "office": ("#FFD75E", "#8A4A2C", "window"), "classroom": ("#BFE8D3", "#8A4A2C", "window"), "home": ("#FFD1DA", "#9A5B3A", "window"), "shop": ("#A6DCF2", "#7A4A34", "window"),
     "field": ("#A6DCF2", "#3E8F57", "#8CC79A"), "street": ("#A6DCF2", "#5B6068", "#8CC79A"), "desert": ("#FFE1A0", "#D99A4E", "#EDBE72"), "sea": ("#BFE8F7", "#1E78B4", "#5FB3DC"),
@@ -427,7 +429,8 @@ class Place(Kit):
     """
 
     def __init__(self, name="field", sun=True, **ignored):
-        self.kind = next((x for x in PLACES if x in str(name).lower()), "field")
+        asked = str(name).lower()
+        self.kind = next((x for x in PLACES if x in asked), None) or next((kind for x, kind in PLACE_NAMES.items() if x in asked), "field")
         back, ground, more = PLACES[self.kind]
         self.floor = -1.65
         parts = [block(back, WIDTH, HEIGHT)]
@@ -444,8 +447,16 @@ class Place(Kit):
             parts.append(block(ground, WIDTH, self.floor + 4, 0, (self.floor - 4) / 2))
             if sun and more != "window":
                 parts.append(m.Circle(radius=0.65).set_fill(m.ManimColor("#FFE9A8" if self.kind == "night" else "#FFD23F"), 1).set_stroke(width=0).move_to([5.4, 2.6, 0]))
+        if any(x in asked for x in ("lake", "river", "pond")):  # water on the right half of the ground
+            parts += [m.Ellipse(width=6.6, height=1.5).set_fill(m.ManimColor("#3F9FEA"), 1).set_stroke(width=0).move_to([3.0, self.floor - 1.15, 0])]
+            parts += [m.Line([x, y, 0], [x + 0.9, y, 0]).set_stroke(m.ManimColor("#D5F1FF"), 5) for x, y in ((1.2, self.floor - 1.0), (3.4, self.floor - 1.35), (4.3, self.floor - 0.85))]
         super().__init__(*parts)
         self.coming = "fade"
+
+    def sky(self, thing, x=0, height=1.7):
+        """A thing high above the ground, such as a cloud, a bird or the sun."""
+        made = thing if isinstance(thing, m.Mobject) else picture(thing, height)
+        return made.move_to([float(np.clip(x, -6, 6)), 2.45, 0])
 
     def put(self, thing, x=0, height=2.4):
         """A person or a thing that stands on the ground."""

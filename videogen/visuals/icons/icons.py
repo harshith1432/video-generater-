@@ -204,11 +204,134 @@ def bridge():
     return [slab(2.8, 0.3, "#3F9FEA", (0, -0.6), 0.02), deck, *rail, slab(2.8, 0.1, "#8D8DA0", (0, 0.6), 0)]
 
 
+def wall():
+    bricks = [slab(0.62, 0.3, c, (-0.99 + 0.66 * x + (0.33 if y % 2 else 0), -0.82 + 0.33 * y), 0.03) for y in range(6) for x in range(4 - y % 2) for c in ["#C8553D" if (x + y) % 3 else "#B0452F"]]
+    ends = [slab(0.29, 0.3, "#B0452F", (x, -0.82 + 0.33 * y), 0.03) for y in (1, 3, 5) for x in (-1.155, 1.155)]
+    return [slab(2.68, 2.04, "#E8D3C0", round_=0.03), *bricks, *ends]
+
+
+def lake():
+    water = lambda w, h, colour, y: flat(m.Ellipse(width=w, height=h), colour).move_to([0, y, 0])
+    waves = [line([(x, y), (x + 0.5, y)], "#D5F1FF", 5) for x, y in ((-0.8, -0.05), (0.25, 0.12), (-0.2, -0.3))]
+    return [water(2.8, 1.2, "#5FA85B", -0.08), water(2.5, 0.96, "#3F9FEA", -0.1), *waves]
+
+
+def river():
+    bank = [(-0.25, 0.9), (0.15, 0.9), (0.05, 0.45), (0.7, 0.0), (0.45, -0.45), (1.1, -0.95), (-0.5, -0.95), (-0.45, -0.4), (-0.1, 0.0), (-0.45, 0.45)]
+    waves = [line([(x, y), (x + 0.4, y)], "#D5F1FF", 4) for x, y in ((0.05, 0.0), (-0.2, -0.45), (0.1, -0.72))]
+    return [slab(2.6, 1.9, "#6DB565", (0, -0.02), 0.12), poly(bank, "#3F9FEA"), *waves]
+
+
+def straw():
+    return [*glass(), poly([(0.55, 1.3), (0.68, 1.24), (0.2, 0.05), (0.07, 0.05)], "#F8312F"), poly([(0.02, 0.05), (0.15, 0.05), (-0.2, -0.78), (-0.32, -0.74)], "#C62828")]
+
+
 def ball():
     return [flat(m.Circle(1), "#F8312F"), flat(m.Ellipse(width=0.5, height=0.3), "#FF9C94").rotate(0.7).move_to([-0.42, 0.5, 0])]
 
 
-OWN = {"stack of coins": coins} | {x.__name__: x for x in (glass, pizza, leaf, cell, road, bottle, beaker, table, shelf, blackboard, spring, pendulum, tap, weight, switch, fan, pulley, ramp, cupboard, fridge, soil, seed, calculator, virus, flask, bag, bridge, ball)}
+def dots(places, r, colour):
+    return [flat(m.Circle(r), colour).move_to([x, y, 0]) for x, y in places]
+
+
+def sugar():
+    cube = lambda x, y: [slab(0.8, 0.66, "#FFFFFF", (x, y), 0.06), slab(0.8, 0.16, "#DCE6EE", (x, y - 0.25), 0.06), *dots([(x - 0.2, y + 0.12), (x + 0.1, y), (x + 0.24, y + 0.18)], 0.03, "#C3D2DE")]
+    return [*cube(-0.44, -0.4), *cube(0.44, -0.4), *cube(0.02, 0.3)]
+
+
+def sack():
+    return [slab(1.7, 1.7, "#D9B27C", (0, -0.2), 0.3), poly([(-0.55, 1.05), (0.55, 1.05), (0.35, 0.6), (-0.35, 0.6)], "#C99C62"), slab(0.95, 0.16, "#8F6335", (0, 0.62), 0.07), slab(1.0, 0.7, "#F3E3C6", (0, -0.25), 0.08), *leaf_mark()]
+
+
+def leaf_mark():
+    return [flat(m.Ellipse(width=0.42, height=0.2), "#4CAF50").rotate(a).move_to([x, -0.2, 0]) for a, x in ((0.6, 0.16), (-0.6, -0.16))] + [line([(0, -0.5), (0, -0.25)], "#4CAF50", 5)]
+
+
+def chip():
+    pins = [slab(*size, "#C9CDD3", at, 0.02) for k in (-0.5, -0.17, 0.17, 0.5) for size, at in (((0.12, 2.0), (k, 0)), ((2.0, 0.12), (0, k)))]
+    return [*pins, slab(1.5, 1.5, "#2F6B4F", round_=0.1), slab(0.86, 0.86, "#B8BEC6", round_=0.06), slab(0.6, 0.6, "#D9DDE2", round_=0.04)]
+
+
+def server():
+    unit = lambda y: [slab(1.5, 0.56, "#5C6F87", (0, y), 0.07), *[slab(0.5, 0.06, "#A9B8CA", (-0.35, y + d), 0.02) for d in (-0.1, 0.1)], *dots([(0.35, y)], 0.07, "#4CE06B"), *dots([(0.56, y)], 0.07, "#FFC83D")]
+    return [slab(1.8, 2.1, "#33415A", round_=0.1), *unit(0.66), *unit(0), *unit(-0.66)]
+
+
+def code():
+    rows = [(-0.8, 0.35, 0.5, "#FF8A65"), (-0.2, 0.35, 0.8, "#81D4FA"), (-0.6, 0.05, 0.6, "#FFD54F"), (0.1, 0.05, 0.5, "#E1E5EA"), (-0.6, -0.25, 0.9, "#A5D6A7"), (-0.8, -0.55, 0.7, "#81D4FA")]
+    return [slab(2.5, 1.9, "#2B3448", round_=0.12), slab(2.5, 0.32, "#8FA0B8", (0, 0.79), 0.1), *dots([(-1.05, 0.79), (-0.85, 0.79), (-0.65, 0.79)], 0.06, "#FFFFFF"), *[slab(w, 0.12, c, (x + w / 2 - 0.2, y), 0.05) for x, y, w, c in rows]]
+
+
+def pipe():
+    return [slab(2.4, 0.6, "#8C9BAA", round_=0.02), slab(2.4, 0.16, "#B9C5D0", (0, 0.14), 0.02), slab(0.28, 0.86, "#6B7A89", (-1.1, 0), 0.05), slab(0.28, 0.86, "#6B7A89", (1.1, 0), 0.05), slab(0.2, 0.74, "#6B7A89", (0, 0), 0.04)]
+
+
+def canal():
+    waves = [line([(x, y), (x + 0.4, y)], "#D5F1FF", 4) for x, y in ((-0.3, 0.1), (0.05, -0.3), (-0.45, -0.65))]
+    return [slab(2.6, 1.9, "#6DB565", round_=0.12), poly([(-0.42, 0.95), (0.42, 0.95), (1.05, -0.95), (-1.05, -0.95)], "#B9B2A5"), poly([(-0.3, 0.95), (0.3, 0.95), (0.82, -0.95), (-0.82, -0.95)], "#3F9FEA"), *waves]
+
+
+def samosa():
+    return [poly([(0, 0.95), (1.1, -0.65), (0.8, -0.85), (-0.8, -0.85), (-1.1, -0.65)], "#D98E32"), poly([(0, 0.95), (0.25, -0.85), (-0.8, -0.85), (-1.1, -0.65)], "#EBAA4D"), *dots([(-0.4, -0.3), (-0.1, 0.1), (0.45, -0.4), (0.3, 0)], 0.05, "#B56E1E")]
+
+
+def laddu():
+    one = lambda x, y: [flat(m.Circle(0.5), "#F5A623").move_to([x, y, 0]), *dots([(x - 0.2, y + 0.2), (x + 0.15, y + 0.25), (x + 0.25, y - 0.1), (x - 0.1, y - 0.05), (x - 0.25, y - 0.22)], 0.055, "#D97F0E")]
+    return [*one(-0.5, -0.2), *one(0.5, -0.2), *one(0, 0.5), slab(2.4, 0.2, "#B8BEC6", (0, -0.75), 0.09)]
+
+
+def coal():
+    return [poly([(-1.1, -0.7), (-0.9, 0), (-0.4, 0.2), (0, -0.2), (0.1, -0.7)], "#4A4F5C"), poly([(0, -0.7), (0.05, 0), (0.6, 0.25), (1.1, -0.1), (1.15, -0.7)], "#5C6270"), poly([(-0.5, 0.15), (-0.2, 0.8), (0.4, 0.75), (0.6, 0.2), (0.05, -0.1)], "#6E7585"), poly([(-0.2, 0.8), (0.4, 0.75), (0.1, 0.45)], "#8C94A5")]
+
+
+def molecule():
+    return [line([(-0.8, -0.5), (0, 0.25)], "#C9CDD3", 14), line([(0.8, -0.5), (0, 0.25)], "#C9CDD3", 14), flat(m.Circle(0.56), "#F8312F").move_to([0, 0.25, 0]), *dots([(-0.8, -0.5), (0.8, -0.5)], 0.38, "#E8EEF4"), *dots([(-0.18, 0.45)], 0.12, "#FF9C94")]
+
+
+def forest():
+    fir = lambda x, y, s, c: [slab(0.16 * s, 0.4 * s, "#7D4533", (x, y - 0.75 * s), 0.02), *[poly([(x - w * s, y + (b - 0.55) * s), (x + w * s, y + (b - 0.55) * s), (x, y + (b + 0.25) * s)], c) for w, b in ((0.6, 0), (0.48, 0.4), (0.34, 0.8))]]
+    return [*fir(-0.9, 0.1, 0.9, "#2F8F4E"), *fir(0.9, 0.1, 0.9, "#2F8F4E"), *fir(0, -0.05, 1.1, "#44AA5E"), slab(2.9, 0.16, "#6DB565", (0, -1.0), 0.07)]
+
+
+def stall():
+    roof = [poly([(-1.3 + 0.52 * k, 0.45), (-1.3 + 0.52 * (k + 1), 0.45), (-1.05 + 0.42 * (k + 1), 1.0), (-1.05 + 0.42 * k, 1.0)], "#F8312F" if k % 2 == 0 else "#FFFFFF") for k in range(5)]
+    return [slab(0.1, 1.6, "#8A5A34", (-1.05, -0.2), 0.02), slab(0.1, 1.6, "#8A5A34", (1.05, -0.2), 0.02), *roof, slab(2.3, 0.75, "#C98B4E", (0, -0.65), 0.05), slab(2.5, 0.14, "#8A5A34", (0, -0.27), 0.04), slab(0.3, 0.34, "#FFC83D", (-0.55, -0.03), 0.05), slab(0.44, 0.26, "#B8BEC6", (0.3, -0.07), 0.08)]
+
+
+def spices():
+    heaps = [("#F8312F", 0, 0), ("#FFB02E", 0.52, 0.3), ("#8F6335", 0.52, -0.3), ("#5FA85B", 0, -0.6), ("#FCD53F", -0.52, -0.3), ("#C8553D", -0.52, 0.3), ("#E8D3C0", 0, 0.6)]
+    return [flat(m.Circle(1.02), "#8C9BAA"), flat(m.Circle(0.93), "#D9DDE2")] + [x for c, a, b in heaps for x in (flat(m.Circle(0.27), "#8C9BAA").move_to([a, b, 0]), flat(m.Circle(0.21), c).move_to([a, b, 0]))]
+
+
+def stove():
+    flames = [poly([(x - 0.14, 0.12), (x + 0.14, 0.12), (x, 0.55)], "#3F9FEA") for x in (-0.3, 0, 0.3)]
+    return [slab(2.4, 0.75, "#8C9BAA", (0, -0.5), 0.1), slab(1.2, 0.14, "#4A5566", (0, -0.02), 0.04), *flames, slab(1.5, 0.08, "#4A5566", (0, 0.62), 0.03), slab(0.08, 0.6, "#4A5566", (-0.7, 0.3), 0.02), slab(0.08, 0.6, "#4A5566", (0.7, 0.3), 0.02), *dots([(-0.7, -0.5), (0.7, -0.5)], 0.17, "#33415A")]
+
+
+def wire():
+    curve = m.VMobject().set_points_smoothly([[-1.2, -0.3, 0], [-0.6, 0.4, 0], [0, -0.3, 0], [0.6, 0.4, 0], [1.2, -0.3, 0]]).set_fill(opacity=0).set_stroke("#F8312F", 16)
+    return [curve, line([(-1.2, -0.3), (-1.38, -0.58)], "#F2A65A", 8), line([(1.2, -0.3), (1.38, -0.58)], "#F2A65A", 8)]
+
+
+def cloth():
+    return [slab(2.2, 0.42, c, (0, y), 0.18) for c, y in (("#8E5BD0", -0.6), ("#F8312F", -0.17), ("#FFB02E", 0.26), ("#3FA7A0", 0.69))]
+
+
+def gold():
+    bar = lambda x, y: [poly([(x - 0.6, y - 0.28), (x + 0.6, y - 0.28), (x + 0.44, y + 0.2), (x - 0.44, y + 0.2)], "#F5B82E"), poly([(x - 0.44, y + 0.2), (x + 0.44, y + 0.2), (x + 0.34, y + 0.32), (x - 0.34, y + 0.32)], "#FFE07A")]
+    return [*bar(-0.63, -0.4), *bar(0.63, -0.4), *bar(0, 0.24)]
+
+
+def solar_panel():
+    grid = [line([(-1.1 + 0.55 * k, -0.35), (-0.9 + 0.55 * k, 0.75)], "#A6DCF2", 3) for k in range(1, 4)] + [line([(-1.03, 0.02), (1.17, 0.02)], "#A6DCF2", 3), line([(-0.97, 0.39), (1.23, 0.39)], "#A6DCF2", 3)]
+    return [slab(0.14, 0.7, "#6B7A89", (0.05, -0.6), 0.02), slab(1.0, 0.14, "#6B7A89", (0.05, -0.92), 0.03), poly([(-1.1, -0.35), (1.1, -0.35), (1.3, 0.75), (-0.9, 0.75)], "#1F5FA8"), *grid]
+
+
+def blood_vessel():
+    return [slab(2.6, 1.3, "#C62828", round_=0.1), slab(2.6, 0.9, "#FF8A80", round_=0.02)] + [flat(m.Ellipse(width=0.46, height=0.34), c).move_to([x, y, 0]) for (x, y) in ((-0.9, 0.15), (-0.3, -0.18), (0.3, 0.17), (0.9, -0.12)) for c in ("#D32F2F",)] + [flat(m.Ellipse(width=0.2, height=0.14), "#A31F1F").move_to([x, y, 0]) for x, y in ((-0.9, 0.15), (-0.3, -0.18), (0.3, 0.17), (0.9, -0.12))]
+
+
+OWN = {"stack of coins": coins, "solar panel": solar_panel, "blood vessel": blood_vessel, "samosa": samosa} | {x.__name__: x for x in (glass, pizza, leaf, cell, road, bottle, beaker, table, shelf, blackboard, spring, pendulum, tap, weight, switch, fan, pulley, ramp, cupboard, fridge, soil, seed, calculator, virus, flask, bag, bridge, wall, lake, river, straw, ball, sugar, sack, chip, server, code, pipe, canal, laddu, coal, molecule, forest, stall, spices, stove, wire, cloth, gold)}
 DARK = {"crowd": "#B9A5E0", "footprints": "#B9A5E0", "musical note": "#B9A5E0", "ant": "#A08CD0", "spider": "#A08CD0"}  # would hardly be seen on our dark backgrounds
 _kept: dict[str, m.VGroup] = {}
 

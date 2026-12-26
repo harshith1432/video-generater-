@@ -93,7 +93,7 @@ def to_lesson(script: dict, name: str, level: str = "") -> dict:
     identity = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or "lesson"
     question = {code: script.get("big_questions", {}).get(code, "") for code in languages}
     steps = [
-        to_step(matched(scene, languages), number, languages)
+        to_step(matched(scene, languages), number, languages, script["title"])
         for number, scene in enumerate(script["scenes"], 1)
         if scene in scenes
     ]
@@ -113,7 +113,7 @@ def to_lesson(script: dict, name: str, level: str = "") -> dict:
     }  # fmt: skip
 
 
-def to_step(scene: dict, number: int, languages: list[str]) -> dict:
+def to_step(scene: dict, number: int, languages: list[str], title: str = "") -> dict:
     identity = f"s{number:02d}"
     beats = [
         {
@@ -135,7 +135,7 @@ def to_step(scene: dict, number: int, languages: list[str]) -> dict:
     return {
         "id": identity, "idea": scene.get("tell") or scene.get("role", "scene"),
         "template": "ideas" if scene.get("role") == "recap" else "made",
-        "params": {"request": request(scene), "spoken_request": kit_prompt.request(scene), "points": points, "words": translations(scene, languages)},
+        "params": {"request": request(scene), "spoken_request": kit_prompt.request(scene, title), "points": points, "words": translations(scene, languages)},
         "visual_note": scene.get("show", ""),
         "theme": scene["theme"] if scene.get("theme") in theme.themes() else "",
         "beats": beats, "own_lines": True, "lines": lines,

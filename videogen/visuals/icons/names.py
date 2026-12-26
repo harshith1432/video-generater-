@@ -11,8 +11,13 @@ OWN = {  # drawn by code in icons.py
     "spring": ["coil", "metal spring"], "pendulum": ["swinging pendulum", "swing"], "tap": ["faucet", "water tap"], "weight": ["mass", "kilogram", "load"], "switch": ["light switch", "electric switch"],
     "fan": ["electric fan"], "pulley": [], "ramp": ["inclined plane", "slope"], "cupboard": ["wardrobe", "locker", "almirah"], "fridge": ["refrigerator"],
     "seed": ["seeds", "bean", "grain of seed"], "calculator": ["pocket calculator"], "virus": ["viruses"], "flask": ["conical flask", "chemical flask", "erlenmeyer flask"],
-    "bag": ["paper bag", "shopping bag", "carry bag"], "bridge": ["stone bridge", "arch bridge"], "ball": ["red ball", "rubber ball"],
+    "bag": ["paper bag", "shopping bag", "carry bag"], "bridge": ["stone bridge", "arch bridge"], "ball": ["red ball", "rubber ball"], "wall": ["brick wall", "stone wall"], "lake": ["pond", "reservoir"], "river": ["stream"], "straw": ["drinking straw", "straw in a glass", "straw in water"],
     "stack of coins": ["coin stack", "pile of coins", "pile of money"], "soil": ["ground", "earth with grass", "mud"],
+    "sugar": ["sugar cube", "sugar cubes", "sugar grain", "jaggery"], "sack": ["fertilizer", "sack of grain", "sack of fertilizer", "cement"], "chip": ["cpu", "processor", "computer chip", "microchip", "gpu", "ram"],
+    "server": ["data center", "server rack", "web server"], "code": ["code editor", "terminal", "source code", "code window", "command line", "python code", "script window"], "pipe": ["water pipe", "drain pipe", "pipeline", "tube"],
+    "canal": ["water canal", "irrigation canal"], "samosa": ["samosas"], "laddu": ["laddus", "ladoo", "ladoos"], "coal": ["charcoal", "lump of coal"], "molecule": ["molecules", "water molecule"], "forest": ["woods", "jungle", "trees together"],
+    "stall": ["tea stall", "street stall", "market stall", "food stall"], "spices": ["spice", "spice box", "masala", "turmeric", "cumin"], "stove": ["gas stove", "burner"], "wire": ["copper wire", "electric wire", "cable"],
+    "cloth": ["fabric", "silk", "cloths", "textile"], "gold": ["gold bar", "gold bars"], "solar panel": ["solar panels", "solar cell"], "blood vessel": ["artery", "vein", "blood vessels"],
 }  # fmt: skip
 NAMES |= {x: name for name, others in OWN.items() for x in (name, *others)}
 # These words usually mean something else in the description of a scene, so they are not offered. A scene can still ask for them.
@@ -20,7 +25,7 @@ OTHER_SENSE = set(
     "way path slope board load mass weight table swing coil ground box list map note notes card drop face head figure page document sheet paper file "
     "correct yes no wrong question goal air sound class team bill bolt tube print sweet drink engine vessel light signal pan plate dish net screen monitor "
     "tower office power chart graph target pin location tick cross writing letter letters peak crop grain cap king record stone nut key chain ring spark "
-    "wave waves air brush change orange cell switch star folder ruler scale scales balance check mark flag school fan link signal cash pointer arm track line wall water box boxes".split()
+    "wave waves air brush change orange cell switch star folder ruler scale scales balance check mark flag school fan link signal cash pointer arm track line wall water box boxes fly seal plus minus link document cooking crash impact blast voice court boss station barrel lift growth security protection defence fog mist stream infinity controls settings actor signals bookmark straw court bat meal degree cycle".split()
 )
 
 
@@ -38,6 +43,17 @@ def known(words: list[str]) -> str | None:
     text = " ".join(words)
     forms = [text, re.sub(r"s$", "", text), re.sub(r"es$", "", text), re.sub(r"ies$", "y", text), re.sub(r"ves$", "f", text)]
     return next((NAMES[x] for x in forms if x in NAMES), None)
+
+
+LINKS = json.loads((Path(__file__).resolve().parent / "links.json").read_text(encoding="utf-8")) if (Path(__file__).resolve().parent / "links.json").exists() else {}  # word of a lesson -> pictures that show it, see picture_words.py
+
+
+def fitting(text: str, most: int = 6) -> list[str]:
+    """The pictures for the spoken words of a teacher: the things that are named, and pictures for ideas such as proof or danger."""
+    found = mentioned(text, 99)
+    for word in words_of(text):
+        found += LINKS.get(word) or LINKS.get(re.sub(r"s$", "", word)) or []
+    return list(dict.fromkeys(x for x in found if x in NAMES))[:most]
 
 
 def uncoloured(words: list[str]) -> list[str]:
