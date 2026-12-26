@@ -12,6 +12,7 @@ from videogen.visuals.icons.names import ready
 
 LANGUAGES = ("en", "hi", "kn")
 NOTHING = {"", "none", "no", "empty", "or empty", "null", "nothing", "false", "n/a", "-"}  # how a model says "no zoom"
+FALSE = re.compile(r"The (?:sum|formula) is wrong|The reader found something false")  # as the script model writes it down
 
 
 def is_script(path: Path) -> bool:
@@ -83,6 +84,17 @@ def to_check(script: dict) -> list[str]:
             if code in languages and faults:
                 notes.append(f"Scene {number}, {LANGUAGE_NAMES[code]}: {'; '.join(map(str, faults))}")
     return notes
+
+
+def said_wrong(script: dict) -> list[str]:
+    """What the script model or its second reading found to be false in the spoken words. No video is made from such a script."""
+    languages, kept = spoken_scenes(script)
+    return [
+        f"Scene {number}, {LANGUAGE_NAMES[code]}: {fault}"
+        for number, scene in enumerate(script["scenes"], 1) if scene in kept
+        for code, faults in (scene.get("needs_a_look") or {}).items() if code in languages
+        for fault in map(str, faults) if FALSE.match(fault)
+    ]  # fmt: skip
 
 
 def to_lesson(script: dict, name: str, level: str = "") -> dict:

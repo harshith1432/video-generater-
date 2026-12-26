@@ -152,6 +152,38 @@ def test_a_silent_scene_does_not_stop_the_lesson(sample, models):
     assert "Scene 2 is left out" in notes[0] and "Scene 3, English: a number is not in the lesson" in notes[1]
 
 
+@pytest.mark.parametrize(
+    "fault", ["The sum is wrong: 'one plus one is three', but it is 2", "The reader found something false: Milk is black."]
+)
+def test_no_video_is_made_from_a_false_sentence(sample, models, fault):
+    sample["scenes"][2]["needs_a_look"] = {"en": ["It has a long sentence", fault]}
+    file = models / "false.json"
+    file.write_text(json.dumps(sample), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="No video was made") as told:
+        linked.prepare(file)
+    assert (
+        f"Scene 3, English: {fault}" in str(told.value)
+        and "false.json" in str(told.value)
+        and "long sentence" not in str(told.value)
+    )
+    assert not (models / "lessons").exists()
+    sample["scenes"][2]["needs_a_look"] = {"en": ["It has a long sentence"]}
+    file.write_text(json.dumps(sample), encoding="utf-8")
+    assert len(linked.prepare(file)) == 1
+
+
+def test_a_script_is_written_again_when_the_check_of_the_sums_gets_better(models):
+    text = models / "lesson.txt"
+    text.write_text("Data types", encoding="utf-8")
+    runs = lambda: (models / "script_model" / "runs.txt").read_text().count(";")
+    linked.write_scripts(text, print)
+    linked.write_scripts(text, print)
+    assert runs() == 1
+    (models / "script_model" / "scripts" / "sums.py").write_text("better = True")
+    linked.write_scripts(text, print)
+    assert runs() == 2
+
+
 def test_a_language_with_missing_scenes_is_left_out(sample):
     sample["scenes"][1]["say"]["kn"] = []
     assert script.to_lesson(sample, "a")["languages"] == ["en", "hi"]

@@ -107,7 +107,11 @@ def write_scripts(text: Path, report: Report, languages: list[str] | None = None
     if unknown:
         raise ValueError(f"The script model has not learned to write {' or '.join(unknown)} yet.")
     languages = [code for code in learned if not languages or code in languages]
-    mark = hashlib.sha256(text.read_bytes() + f"{adapter} {languages}".encode()).hexdigest()[:8]
+    checker = folder / "scripts" / "sums.py"
+    rules = (
+        checker.read_bytes() if checker.exists() else b""
+    )  # scripts that an older check of the sums let through are written again
+    mark = hashlib.sha256(text.read_bytes() + f"{adapter} {languages}".encode() + rules).hexdigest()[:8]
     kept = settings.home() / "work" / "scripts" / f"{text.stem}_{mark}"
     if not (kept / "done").exists():
         check_card()
@@ -193,6 +197,12 @@ def prepare(source: Path, report: Report = print, languages: list[str] | None = 
         scripts = [source]
     else:
         return [source]
+    for file in scripts:
+        if wrong := script.said_wrong(json.loads(file.read_text(encoding="utf-8"))):
+            raise RuntimeError(
+                f"No video was made, because the script says something wrong. {' '.join(wrong)} "
+                f'To go on, correct the words in {file}, take the message out of "needs_a_look" there, and make the video again.'
+            )
     lessons = []
     for file in scripts:
         lesson = script.write_lesson(file, settings.home() / "lessons")
