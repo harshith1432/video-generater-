@@ -9,6 +9,7 @@ SCENES = {
     "lanes": 'x = Lanes([("Farmer", "farmer", [("Sows", "seedling")]), ("Shop", "shop", [("Sells", "coin")])]); self.play(Arrive(x)); self.play(Arrive(x.cards[0][0]))',
     "choices": 'p = Place("street"); self.play(Arrive(p, p.put("car", -3))); c = Choices(["Run", "Wait"]); self.play(Arrive(c)); self.play(c.right(1))',
     "sky": 'p = Place("lake"); self.play(Arrive(p, p.put("farmer", -4))); self.play(Arrive(p.sky("cloud", 0), p.sky("bird", 2.5)))',
+    "names that Manim lacks": 'a = LabeledBox("Mud", color=BROWN, fill_opacity=1); self.play(Create(a)); self.play(Create(X(a)), Spin(Square(color=LIGHT_GREEN)))',
     "cards": 'self.play(Arrive(Headline("Heat"))); self.play(Arrive(Cards([("Sun", "sun"), ("Fire", "fire", "burns"), "Wood"])))',
 }
 

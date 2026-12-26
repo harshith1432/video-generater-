@@ -487,6 +487,72 @@ def unknown_things(code: str) -> set[str]:
     return {x for x in calls if x not in KIT and x[:1].isupper() and not x.isupper() and x not in made and not hasattr(m, x) and not hasattr(builtins, x) and not old.search(x)}
 
 
+# --- names that models write again and again although Manim has none of them -------------------------------------------------
+HUES = {"BROWN": "#8B5A2B", "LIGHT_BROWN": "#B9855A", "DARK_GREEN": "#1E6B3A", "BRIGHT_YELLOW": "YELLOW_A", "BRIGHT_RED": "RED", "BRIGHT_GREEN": "GREEN_A", "BRIGHT_BLUE": "BLUE_B", "LIGHT_GREEN": "GREEN_A", "LIGHT_BLUE": "BLUE_B",
+        "LIGHT_YELLOW": "YELLOW_A", "LIGHT_RED": "RED_A", "LIGHT_PURPLE": "PURPLE_A", "LIGHT_ORANGE": "#FFC88A", "DARK_RED": "RED_E", "DARK_YELLOW": "YELLOW_E", "DARK_PURPLE": "PURPLE_E", "DARK_ORANGE": "#C96A1B"}  # names of Manim follow the look of the video
+
+
+def colour_of(name: str):
+    """A colour for BROWN, LIGHT_GREEN or TAN_A. None if it is no colour."""
+    from manim.utils.color import SVGNAMES, X11
+
+    for x in (name, re.sub(r"_?[A-E0-9]$", "", name), re.sub(r"^(\w+)_(LIGHT|DARK|BRIGHT)$", r"\2_\1", name)):
+        if x in HUES:
+            return getattr(m, HUES[x]) if not HUES[x].startswith("#") else m.ManimColor(HUES[x])
+        for table in (m, SVGNAMES, X11):
+            for y in (x, x.replace("_", "")):
+                if isinstance(getattr(table, y, None), m.ManimColor):
+                    return getattr(table, y)
+    return None
+
+
+STYLES = ("color", "fill_color", "fill_opacity", "stroke_color", "stroke_width")
+
+
+class X(m.VGroup):
+    """A cross, alone or over a thing."""
+
+    def __init__(self, over=None, *_, color=m.RED, stroke_width=8, shape=None, **__):
+        a, b = m.Line([-0.5, -0.5, 0], [0.5, 0.5, 0]), m.Line([-0.5, 0.5, 0], [0.5, -0.5, 0])
+        super().__init__(a, b)
+        self.set_stroke(color, stroke_width)
+        over = over if isinstance(over, m.Mobject) else shape
+        if isinstance(over, m.Mobject) and over.family_members_with_points():
+            self.scale_to_fit_height(max(0.4, min(over.height, over.width) * 0.9 or 0.4)).move_to(over)
+
+
+class LabeledBox(m.VGroup):
+    """Words in a box. If a thing and words are given, the words stand under the thing."""
+
+    def __init__(self, *given, label=None, width=None, height=None, buff=0.25, font_size=32, **options):
+        words = next((x for x in (*given, label) if isinstance(x, (str, m.Text)) and str(getattr(x, "text", x)).strip()), None)
+        thing = next((x for x in given if isinstance(x, m.Mobject) and x is not words and x.family_members_with_points()), None)
+        text = m.Text(words, font_size=font_size) if isinstance(words, str) else words
+        if thing is not None:
+            super().__init__(thing, *([text.next_to(thing, DOWN, buff=buff)] if text is not None else []))
+            return
+        inner = text if text is not None else m.VGroup()
+        box = m.Rectangle(width=width or max(1.6, inner.width + 2 * buff), height=height or max(0.9, inner.height + 2 * buff), **{k: v for k, v in options.items() if k in STYLES})
+        super().__init__(box, *([text.move_to(box)] if text is not None else []))
+
+
+def turned(thing, *_, about_point=None, run_time=1, rate_func=m.linear, **__):
+    return m.Rotate(thing, angle=m.TAU, about_point=about_point, run_time=run_time, rate_func=rate_func)
+
+
+KNOWN_HELP = {"X": X, "XShape": X, "XMark": X, "CrossMark": X, "LabeledBox": LabeledBox, "LabeledRectangle": LabeledBox, "LabelledBox": LabeledBox, "TextBox": LabeledBox, "LabeledIcon": LabeledBox, "Spin": turned, "GrowText": m.Write}
+
+
+def missing_names(code: str) -> dict:
+    """Help for names that a scene reads, but that neither it nor Manim defines."""
+    tree = ast.parse(code)
+    names = [n for n in ast.walk(tree) if isinstance(n, ast.Name)]
+    made = {n.id for n in names if not isinstance(n.ctx, ast.Load)} | {n.arg for n in ast.walk(tree) if isinstance(n, ast.arg)} | {n.name for n in ast.walk(tree) if isinstance(n, (ast.ClassDef, ast.FunctionDef))}
+    wanted = {n.id for n in names if isinstance(n.ctx, ast.Load) and n.id not in made and not hasattr(m, n.id) and not hasattr(builtins, n.id)}
+    found = {x: KNOWN_HELP.get(x) or (colour_of(x) if x.isupper() and len(x) > 2 else None) for x in wanted}
+    return {x: y for x, y in found.items() if y is not None}
+
+
 def add_to(space: dict, code: str) -> None:
     """Call this before the scene's code runs in space."""
     try:
@@ -495,3 +561,4 @@ def add_to(space: dict, code: str) -> None:
         import kit
     space.update(kit.NAMES, Icon=Icon, icon=icon)
     space.update({name: answer(name) for name in unknown_things(code)})
+    space.update(missing_names(code))
