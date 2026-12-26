@@ -62,6 +62,10 @@ def test_text_becomes_a_lesson_with_scenes(models):
     assert next(models.glob("work/lesson_1/video_model_*/fixer.txt")).read_text() == "True fonts"
     linked.prepare(text)
     assert (models / "script_model/runs.txt").read_text() == "en;"  # finished work is not done twice
+    assert len(list(models.glob("work/lesson_1/video_model_*"))) == 1
+    (models / "model/scripts/layout.py").write_text("GAP = 0.1", encoding="utf-8")
+    linked.prepare(text)
+    assert len(list(models.glob("work/lesson_1/video_model_*"))) == 2  # a new checker looks at the scenes again
 
 
 def test_newest_adapter(models):

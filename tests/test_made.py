@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from videogen import made
+from videogen import made, theme
 
 SCENE = """from manim import *
 class Lesson(Scene):
@@ -149,6 +149,23 @@ def test_words_stay_in_front_of_a_card(tmp_path):
         part = got[1][215:265, 215:280]
         dark.append(int((part.max(axis=2) < 110).sum()))
     assert min(dark) > 0.7 * max(dark) > 0
+
+
+def test_words_on_a_box_can_be_read():
+    import manim
+
+    look = theme.get("night_fire")
+    pale, dark = (
+        manim.Rectangle(fill_opacity=1, color="#8ADCF2"),
+        manim.Rectangle(fill_opacity=1, color="#201010").shift(manim.RIGHT * 5),
+    )
+    on_pale, on_dark, alone = (manim.Text("Net", color="#FFFFFF").scale(0.7) for _ in range(3))
+    on_dark.move_to(dark)
+    alone.shift(manim.LEFT * 5)
+    made.readable(manim, look, [pale, dark, on_pale, on_dark, alone])
+    colours = [text.submobjects[0].get_fill_color().to_hex() for text in (on_pale, on_dark, alone)]
+    assert theme.contrast(colours[0], "#8ADCF2") > 7
+    assert colours[1:] == ["#FFFFFF", "#FFFFFF"]
 
 
 def test_a_formula_has_the_colour_of_the_look():

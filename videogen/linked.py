@@ -145,7 +145,9 @@ def draw_scenes(lesson_file: Path, report: Report) -> None:
         return
     rounds = folder / "scripts" / "rounds.py"
     fixer = "--fixer" in rounds.read_text(encoding="utf-8")  # an older copy of the video model has no layout fixer
-    mark = hashlib.sha256(json.dumps([str(adapter), requests, fixer]).encode()).hexdigest()[:8]
+    checker = folder / "scripts" / "layout.py"
+    rules = checker.read_bytes() if checker.exists() else b""  # a better checker looks at every scene again
+    mark = hashlib.sha256(json.dumps([str(adapter), requests, fixer]).encode() + rules).hexdigest()[:8]
     out = settings.home() / "work" / lesson["id"] / f"video_model_{mark}"
     if not (out / "final_results.jsonl").exists():
         check_card()

@@ -18,6 +18,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from videogen import settings
+from videogen.theme import contrast
 
 ALLOWED = {"manim", "math", "random", "numpy", "itertools", "colorsys", "functools", "typing"}
 FORBIDDEN = {
@@ -153,6 +154,26 @@ def fill_boxes(manim, theme) -> bool:
     return True
 
 
+def readable(manim, theme, shown: list) -> None:
+    """Words on a solid box whose colour is too near to their own become dark or light, so that they can be read."""
+    parts = [part for thing in shown for part in thing.get_family()]
+    boxes = [part for part in parts if isinstance(part, manim.Rectangle) and part.get_fill_opacity() > 0.9]
+    for text in parts:
+        letters = text.family_members_with_points() if isinstance(text, manim.Text) else []
+        if not letters or len({letter.get_fill_color().to_hex() for letter in letters}) > 1:
+            continue
+        low, high = text.get_corner(manim.DL)[:2], text.get_corner(manim.UR)[:2]
+        behind = [
+            box for box in boxes
+            if box.z_index <= text.z_index
+            and (box.get_corner(manim.DL)[:2] <= low + 0.05).all() and (box.get_corner(manim.UR)[:2] >= high - 0.05).all()
+        ]  # fmt: skip
+        if behind:
+            ground = max(behind, key=lambda box: (box.z_index, -box.width * box.height)).get_fill_color().to_hex()
+            if contrast(letters[0].get_fill_color().to_hex(), ground) < 3:
+                text.set_color(max((theme.text, theme.background[-1], "#1F1B18"), key=lambda colour: contrast(colour, ground)))
+
+
 def translate(manim, words: dict[str, str]) -> None:
     """Show the on-screen words in the language of the video. The video model writes them in English."""
     known = {original.strip().lower(): shown for original, shown in words.items()}
@@ -255,6 +276,8 @@ def play_scene(job: dict) -> None:
 
         def _still(self, seconds: float, frozen):
             self.waiting = True
+            if cards:
+                readable(manim, theme, self.mobjects)
             super().wait(seconds, frozen_frame=frozen)
             self.waiting = False
 
@@ -274,6 +297,14 @@ def play_scene(job: dict) -> None:
             if self.stop and self.count >= self.stop:
                 return
             moves = self.compile_animations(*args, **options)
+            if cards:
+                coming = [
+                    thing
+                    for move in moves
+                    for thing in (move.mobject, getattr(move, "target_mobject", None))
+                    if thing is not None
+                ]
+                readable(manim, theme, [*self.mobjects, *coming])
             if not all(map(goes, moves)):
                 self.leaving, self.stayed = None, True
             elif self.leaving is None:
