@@ -56,3 +56,22 @@ def test_the_last_change_can_be_seen():
     made = timeline.build_step(step, "en", {"l": {"wav": "", "duration": 1.4, "words": words}})
     left = made["duration"] - made["beats"][0]["time"]
     assert 1.4 < left <= 2.0
+
+
+def test_a_scene_can_have_its_own_look():
+    from videogen.lesson import Lesson
+
+    lines = [{"id": "l", "say": {"en": "So it is"}}]
+    plan = {
+        "format": 1, "id": "a", "level": "", "languages": ["en"], "title": {"en": "A"}, "goal": {"en": "A"}, "theme": "technology",
+        "steps": [
+            {"id": "one", "idea": "x", "template": "made", "params": {"request": "", "points": {}}, "theme": "alarm", "lines": lines},
+            {"id": "two", "idea": "x", "template": "made", "params": {"request": "", "points": {}}, "lines": [lines[0] | {"id": "m"}]},
+        ],
+    }  # fmt: skip
+    words = [{"start": 0.1 + 0.3 * n, "end": 0.35 + 0.3 * n} for n in range(3)]
+    spoken = {name: {"wav": "", "duration": 1.1, "words": words} for name in ("l", "m")}
+    assert [step["theme"] for step in timeline.build(Lesson.model_validate(plan), "en", spoken, "")] == ["alarm", "technology"]
+    plan["steps"][0]["theme"] = "no such look"
+    with pytest.raises(ValueError, match="no such look"):
+        Lesson.model_validate(plan)

@@ -102,6 +102,7 @@ class Step(Strict):
     template: str
     params: dict[str, Any] = {}
     visual_note: str = ""
+    theme: str = ""  # the look of this scene, when it differs from the lesson's
     beats: list[Beat] = []
     own_lines: bool = False  # each language has its own lines, which are not translations of each other
     lines: list[Line] = Field(min_length=1)
@@ -133,6 +134,8 @@ class Lesson(Strict):
         from videogen.theme import get
 
         get(self.theme)  # stops with the list of names when it does not exist
+        for step in self.steps:
+            get(step.theme or self.theme)
         problems: list[str] = []
         step_ids = [step.id for step in self.steps]
         line_ids = [line.id for step in self.steps for line in step.lines]

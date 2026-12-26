@@ -123,7 +123,12 @@ def _blobs(mask, canvas):
         cv2.circle(mask, _spot(canvas, x, y), round(r * canvas.unit), 200, -1, cv2.LINE_AA)
 
 
+def _plain(mask, canvas):
+    """One clean colour, for scenes that are told with large flat shapes."""
+
+
 PATTERNS = {
+    "plain": _plain,
     "grid": _grid, "dots": _dots, "hexagons": _hexagons, "leaves": _leaves, "contours": _contours,
     "ribbon": _ribbon, "field": _field, "hills": _hills, "blobs": _blobs,
 }  # fmt: skip

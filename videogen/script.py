@@ -132,6 +132,7 @@ def to_step(scene: dict, number: int, languages: list[str]) -> dict:
         "id": identity, "idea": scene.get("tell") or scene.get("role", "scene"),
         "template": "ideas" if scene.get("role") == "recap" else "made",
         "params": {"request": request(scene), "points": points, "words": translations(scene, languages)}, "visual_note": scene.get("show", ""),
+        "theme": scene["theme"] if scene.get("theme") in theme.themes() else "",
         "beats": beats, "own_lines": True, "lines": lines,
     }  # fmt: skip
 

@@ -28,7 +28,7 @@ def build(lesson: Lesson, language: str, spoken: dict[str, dict], assets: str) -
     for step in lesson.steps:
         made = build_step(step, language, spoken, step is lesson.steps[-1])
         made |= {"start": round(clock, 6), "language": language, "assets": assets, "not_to_scale": lesson.not_to_scale}
-        made["theme"] = lesson.theme
+        made["theme"] = step.theme or lesson.theme
         clock += made["duration"]
         steps.append(made)
     return steps

@@ -88,6 +88,11 @@ class Made(Stage):
         self.places = {cue: tuple(box) for cue, box in json.loads(clip.with_suffix(".json").read_text())["places"].items()}
         self.at, self.picture = -1, np.zeros_like(self.canvas.pixels)
 
+    def own_ground(self) -> bool:
+        """The picture covers the theme's background up to its edges. Then it starts and ends with a cut, as a fade would flash."""
+        edges = [np.abs(a - b).mean() for a, b in zip(borders(self.picture), borders(self.canvas.pixels))]
+        return max(edges) > 0.04
+
     def paint(self, c, t, on):
         wanted = round(t * 30)
         while self.at < wanted:
@@ -100,7 +105,11 @@ class Made(Stage):
                     cv2.resize(frame, (c.width, c.height), interpolation=cv2.INTER_AREA) if frame.shape[1] != c.width else frame
                 )
                 self.picture = frame[..., ::-1].astype(np.float32) / 255
-        c.pixels += (self.picture - c.pixels) * on
+        c.pixels += (self.picture - c.pixels) * (1.0 if on < 1 and self.own_ground() else on)
+
+
+def borders(pixels: np.ndarray) -> list[np.ndarray]:
+    return [pixels[:4], pixels[-4:], pixels[:, :4], pixels[:, -4:]]
 
 
 FIRST = 0.3  # seconds until the first card: the screen is never empty while the voice speaks
