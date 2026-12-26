@@ -1,3 +1,5 @@
+import itertools
+
 import numpy as np
 import pytest
 
@@ -75,3 +77,13 @@ def test_a_scene_can_have_its_own_look():
     plan["steps"][0]["theme"] = "no such look"
     with pytest.raises(ValueError, match="no such look"):
         Lesson.model_validate(plan)
+
+
+def test_every_scene_gets_a_fitting_look():
+    jobs = ["hook", "explain", "explain", "explain", "example", "question", "mistake", "recap"]
+    looks = theme.for_scenes([(job, "") for job in jobs])
+    assert all(theme.get(look).motif == "plain" for look in looks)
+    assert all(one != two for one, two in itertools.pairwise(looks))
+    assert looks[6] == "alarm" and looks.count("alarm") == 1
+    assert theme.for_scenes([("explain", "The Moon at night"), ("explain", "Leaves of a plant")]) == ["lights_out", "fresh"]
+    assert theme.for_scenes([("a job nobody knows", "")])

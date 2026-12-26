@@ -25,7 +25,7 @@ You give it a lesson plan. It speaks the narration in each language, draws and a
 
 **Status:** the linking is tested with stand-ins for the models. The script model and the voice model are not trained yet.
 
-**Themes:** the subject chooses one of ten looks (`videogen/visuals/themes.json`), with its own colours, background and movement. **Sound effects** are made by `videogen/sounds.py`.
+**Themes:** every scene gets a look (`videogen/visuals/themes.json`) from its job and what it is about, for example `alarm` for a mistake, and two scenes in a row never look the same (`for_scenes` in `videogen/theme.py`). A script or a lesson plan can also name the look of a scene. **Sound effects** are made by `videogen/sounds.py`.
 
 ## How it works
 

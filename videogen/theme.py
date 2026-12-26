@@ -75,6 +75,42 @@ def for_subject(text: str) -> str:
     return best if scores[best] else DEFAULT
 
 
+# The clean flat looks that suit the job of a scene, best first.
+JOBS = {
+    "hook": ("night_fire", "morning"), "explain": ("daylight", "fresh", "blush", "morning"), "example": ("fresh", "morning", "daylight"),
+    "question": ("morning", "blush"), "mistake": ("alarm",), "recap": ("evidence", "lights_out"),
+}  # fmt: skip
+# What a scene is about can ask for a look too. Whole words, in simple English, as in the plan of a scene.
+ABOUT = {
+    "alarm": "danger dangerous attack attacker virus poison explosion emergency warning",
+    "lights_out": "night dark darkness space star stars moon planet planets shadow sleep",
+    "night_fire": "fire flame flames burn burns burning candle volcano lava",
+    "daylight": "sky water sea ocean river rain ice cloud clouds air wind fish boat",
+    "fresh": "plant plants leaf leaves tree trees grass seed seeds soil food farm",
+    "blush": "heart blood skin body baby family friend friends feeling feelings",
+    "morning": "sun sunlight sunrise morning money coin coins gold summer",
+}
+
+
+def for_scenes(scenes: list[tuple[str, str]]) -> list[str]:
+    """A look for every scene of a lesson, from its job and what it is about. Two scenes in a row never look the same."""
+    chosen: list[str] = []
+    for job, text in scenes:
+        words = re.findall(r"[a-z]+", text.lower())
+        suits = JOBS.get(job, JOBS["explain"])
+
+        def score(look: str, suits=suits, words=words) -> float:
+            fits = 4 - suits.index(look) if look in suits else 0
+            about = min(3, sum(words.count(word) for word in ABOUT.get(look, "").split()))
+            return fits + 2.5 * about - 1.5 * chosen.count(look)
+
+        looks = [look for look in dict.fromkeys((*suits, *ABOUT)) if look not in chosen[-1:]]
+        if job == "mistake" and "alarm" in looks:
+            looks = ["alarm"]  # the same signal in every lesson
+        chosen.append(max(looks, key=score))
+    return chosen
+
+
 def channels(color: str) -> tuple[float, float, float]:
     return tuple(int(color[i : i + 2], 16) / 255 for i in (1, 3, 5))
 

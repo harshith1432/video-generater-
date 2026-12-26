@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -102,3 +104,57 @@ def test_the_first_card_does_not_wait_for_its_beat():
     assert arrival_times(2, {"beats": beats}) == [0.3, 6.0]
     three = arrival_times(3, {"beats": beats, "speech_end": 10.0})
     assert three[:2] == [0.3, 6.0] and 6.0 < three[2] < 10.0
+
+
+BOXES = """from manim import *
+class Lesson(Scene):
+    def construct(self):
+        words = Text("Log").shift(LEFT * 3)
+        self.add(words)
+        box = Rectangle(width=3, height=2, color=BLUE).shift(LEFT * 3)
+        self.play(Create(box))
+        self.play(box.animate.set_color(RED))
+        half = Square(color=BLUE, fill_opacity=0.5).shift(RIGHT * 3)
+        self.play(FadeIn(half))
+        self.wait()
+"""
+
+
+def colour_at(file, x, y, moment=-1):
+    import cv2
+
+    video, frames = cv2.VideoCapture(file), []
+    while (got := video.read())[0]:
+        frames.append(got[1])
+    height, width = frames[0].shape[:2]
+    blue, green, red = frames[moment][round(height * (0.5 - y / 8)), round(width * (0.5 + x / 14.22))]
+    return int(red), int(green), int(blue)
+
+
+def test_boxes_are_solid_in_the_flat_looks(tmp_path):
+    flat, before = step(theme="morning", beats=[]), step("s02", theme="technology", beats=[])
+    made.draw([flat, before], {"s01": BOXES, "s02": BOXES}, (854, 480), tmp_path)
+    assert min(colour_at(flat["clip"], -4.2, 0.7)) > 240  # a white card, which stays white when its line turns red
+    assert colour_at(flat["clip"], 3, 0) == pytest.approx((141, 161, 202), abs=12)  # blue on white, not on yellow
+    assert colour_at(before["clip"], -4.2, 0.7) == pytest.approx((18, 51, 78), abs=12)  # other looks stay as they were
+
+
+def test_words_stay_in_front_of_a_card(tmp_path):
+    import cv2
+
+    flat = step(theme="morning", beats=[])
+    made.draw([flat], {"s01": BOXES}, (854, 480), tmp_path)
+    video, dark = cv2.VideoCapture(flat["clip"]), []
+    while (got := video.read())[0]:
+        part = got[1][215:265, 215:280]
+        dark.append(int((part.max(axis=2) < 110).sum()))
+    assert min(dark) > 0.7 * max(dark) > 0
+
+
+def test_a_formula_has_the_colour_of_the_look():
+    code = (
+        "import manim; from videogen import made, theme; made.recolour(manim, theme.get('technology'));"
+        "from manim.mobject.text import tex_mobject as tex; from manim import ManimColor;"
+        "assert tex.BLACK == ManimColor('#000000') != manim.BLACK"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)

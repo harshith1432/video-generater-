@@ -109,6 +109,48 @@ def recolour(manim, theme) -> None:
             wanted = groups.get(name) or groups.get(re.sub(r"_[A-E]$", "", name))
             if wanted:
                 colour._internal_value[:] = ManimColor(wanted)._internal_value
+    # LaTeX writes in real black, and Manim gives a formula its colour only where it finds that black.
+    from manim.mobject.text import tex_mobject
+
+    tex_mobject.BLACK = ManimColor("#000000")
+
+
+def fill_boxes(manim, theme) -> bool:
+    """In the clean flat looks boxes are solid: a box of lines becomes a card behind its words, and a see-through colour,
+    which looks muddy on a coloured background, becomes the same colour on a card. True when these looks are on.
+    """
+    if theme.motif != "plain":
+        return False
+    box, card = manim.Rectangle, manim.ManimColor(theme.card)
+    build, paint = box.__init__, box.set_fill
+
+    def __init__(self, *args, **options):
+        self.card = None  # until its size is known
+        build(self, *args, **options)
+        self.card = False
+        if isinstance(self, manim.SurroundingRectangle) or self.width > 12:
+            return  # it points at something, or it is a background
+        seen = self.get_fill_opacity()
+        if seen < 0.9:
+            self.card = not seen
+            paint(self, card.interpolate(self.get_fill_color(), seen), 1, family=False)
+            self.set_z_index(-1 - self.width * self.height / 1000, family=False)  # behind its words, and small on large
+
+    def set_fill(self, color=None, opacity=None, family=True):
+        known = getattr(self, "card", None)
+        if known is None or color is None or isinstance(color, (list, tuple)):
+            return paint(self, color, opacity, family)
+        if known and opacity is None:  # set_color means the line of a box without a colour inside
+            for part in self.submobjects if family else []:
+                part.set_fill(color, opacity, family)
+            return self
+        self.card = False
+        if opacity is not None and 0 < opacity < 0.9 and self.width <= 12:
+            color, opacity = card.interpolate(manim.ManimColor(color), opacity), 1
+        return paint(self, color, opacity, family)
+
+    box.__init__, box.set_fill = __init__, set_fill
+    return True
 
 
 def translate(manim, words: dict[str, str]) -> None:
@@ -142,6 +184,7 @@ def play_scene(job: dict) -> None:
     prepare_manim()
     theme, times, duration = looks.get(job["theme"]), job["times"], job["duration"]
     recolour(manim, theme)
+    cards = fill_boxes(manim, theme)
     manim.Text.set_default(font="VG Noto")
     translate(manim, job.get("words", {}))
     width, height = job["size"]
@@ -191,6 +234,10 @@ def play_scene(job: dict) -> None:
             self.renderer.camera.background = ground
             if self.plan is None:
                 self.renderer._original_skipping_status = True
+
+        def get_moving_mobjects(self, *animations):
+            """Manim draws what stands still first, which would hide words behind a card that is still arriving."""
+            return self.mobjects if cards else super().get_moving_mobjects(*animations)
 
         def _beat(self, number: int):
             """Everything before this belongs to earlier words: wait for the right moment."""

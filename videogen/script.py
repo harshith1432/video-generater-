@@ -96,6 +96,9 @@ def to_lesson(script: dict, name: str, level: str = "") -> dict:
         for number, scene in enumerate(script["scenes"], 1)
         if scene in scenes
     ]
+    looks = theme.for_scenes([(scene.get("role", ""), f"{scene.get('tell', '')} {scene.get('show', '')}") for scene in scenes])
+    for step, fitting in zip(steps, looks):
+        step["theme"] = step["theme"] or fitting
     shown = [step for step in steps if step["template"] == "made"]
     for step, scene in zip(shown, [scene for scene in scenes if scene.get("role") != "recap"]):  # for when it cannot be drawn
         layout = layouts.plan(scene, script.get("mistake"))

@@ -162,3 +162,10 @@ def test_a_change_without_a_place_in_the_words_is_left_out(sample):
     lesson = script.Lesson.model_validate(script.to_lesson(sample, "a"))
     assert [beat.change for beat in lesson.steps[0].beats] == ["A question mark appears over the jars."]
     assert "1 of its changes" in script.to_check(sample)[0]
+
+
+def test_a_scene_keeps_the_background_of_the_lesson():
+    code = "class A(Scene):\n    def construct(self):\n        self.camera.background_color = BLUE\n        x = f(self.camera.background_color)\n"
+    kept = linked.keep_ground(code)
+    assert "background_color = BLUE" not in kept and "x = f(self.camera.background_color)" in kept
+    compile(kept, "a", "exec")

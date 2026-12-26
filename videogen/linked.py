@@ -171,7 +171,12 @@ def read(file: Path) -> list[dict]:
 def pick(scenes: list[dict], results: list[dict]) -> dict[str, str]:
     """Scenes that ran and had no overlapping or cut-off parts."""
     good = {row["id"] for row in results if row["ok"] and not row.get("faults")}
-    return {row["id"]: row["code"] for row in scenes if row["id"] in good}
+    return {row["id"]: keep_ground(row["code"]) for row in scenes if row["id"] in good}
+
+
+def keep_ground(code: str) -> str:
+    """The scene without its own background colour, because the look of the lesson decides about the background."""
+    return re.sub(r"^([ \t]*)[\w.]+\.background_color[ \t]*=[^=\n].*$", r"\1pass", code, flags=re.MULTILINE)
 
 
 def prepare(source: Path, report: Report = print, languages: list[str] | None = None) -> list[Path]:
