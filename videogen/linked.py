@@ -131,11 +131,15 @@ def write_scripts(text: Path, report: Report, languages: list[str] | None = None
 def draw_scenes(lesson_file: Path, report: Report) -> None:
     """Ask the video model for every scene it has not drawn yet, and keep the ones without faults in scenes.json."""
     lesson = json.loads(lesson_file.read_text(encoding="utf-8"))
-    requests = {step["id"]: step["params"]["request"] for step in lesson["steps"] if step["template"] == "made"}
-    if not requests:
-        return
     folder = settings.home() / "model"
     adapter = newest_adapter(folder, ("best", "last"))
+    kit = bool(adapter) and version(adapter.parent) >= 3  # it learned to draw from the teacher's words, with the drawing kit
+    requests = {
+        step["id"]: (step["params"].get("spoken_request") if kit else "") or step["params"]["request"]
+        for step in lesson["steps"] if step["template"] == "made"
+    }  # fmt: skip
+    if not requests:
+        return
     if not adapter or not model_python(folder).exists():
         report("The video model is not on this PC, so scenes without a drawing show their words")
         return

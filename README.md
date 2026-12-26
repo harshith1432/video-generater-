@@ -117,4 +117,5 @@ Your own videos also work: put them, or the zip files of Google Takeout, in a fo
 | Piper, Praat (parselmouth), eSpeak NG, Blender and the scripts that use them | GPL, kept as separate programs |
 | Baloo 2, Baloo Tamma 2 and Noto Sans fonts | SIL Open Font Licence, texts in `videogen/visuals/fonts` |
 | 430 drawings in `videogen/visuals/icons/svg` | Microsoft Fluent Emoji, MIT, text in `videogen/visuals/icons/LICENSE-FluentEmoji.txt`. The other drawings there are our own |
+| Large flat shapes in `videogen/visuals/icons/kit.py` | Our own. The video model draws with them from version 3 on |
 | Moon and Earth pictures | NASA (LRO and Blue Marble), copied from public examples; confirm the source files before selling videos |

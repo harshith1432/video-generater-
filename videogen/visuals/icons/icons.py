@@ -20,6 +20,7 @@ try:
 except ImportError:
     from names import known, words_of
 
+KIT = set("Icon Headline Banner Cards Steps Flow Choices Split Lanes Fact Buttons Dots Screen Speech Place Arrive Leave".split())  # these are not drawings
 HERE = Path(__file__).resolve().parent
 HEIGHT, WIDEST = 2.0, 2.8
 COLOURS = {
@@ -248,14 +249,18 @@ class Icon(m.VGroup):
     """A ready-made drawing. It moves, grows and fades like any other Manim object, always as one piece."""
 
     one_piece = True  # for the layout fixer
+    missing: list = []  # names that nobody drew, for the checker
+    made = 0
 
     def __init__(self, name="", *label, color=None, height=None, width=None, **ignored):
         super().__init__()
         self.asked = " ".join(words_of(name)) or "?"
         self.icon, wanted = find(name)
+        Icon.made += 1
         if self.icon:
             self.add(*drawing(self.icon).submobjects)
         else:  # nobody drew this yet: say what it is
+            Icon.missing.append(self.asked)
             words = m.Text(self.asked, font_size=32)
             words.scale(min(1.0, 2.4 / words.width))
             self.add(m.RoundedRectangle(width=max(1.6, words.width + 0.5), height=1.2, corner_radius=0.15, color=m.BLUE, fill_opacity=0.15), words)
@@ -356,10 +361,14 @@ def unknown_things(code: str) -> set[str]:
     in_play = {id(a) for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "play" for a in n.args}
     old = re.compile(r"(Mobject|Scene|Animation|Transform)s?$|^(Show|Fade|Grow|Write|Draw|Get|Apply|Move|Rotate|Create)[A-Z]")  # other or older Manim versions
     calls = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and id(n) not in in_play}
-    return {x for x in calls if x != "Icon" and x[:1].isupper() and not x.isupper() and x not in made and not hasattr(m, x) and not hasattr(builtins, x) and not old.search(x)}
+    return {x for x in calls if x not in KIT and x[:1].isupper() and not x.isupper() and x not in made and not hasattr(m, x) and not hasattr(builtins, x) and not old.search(x)}
 
 
 def add_to(space: dict, code: str) -> None:
     """Call this before the scene's code runs in space."""
-    space.update(Icon=Icon, icon=icon)
+    try:
+        from . import kit
+    except ImportError:
+        import kit
+    space.update(kit.NAMES, Icon=Icon, icon=icon)
     space.update({name: answer(name) for name in unknown_things(code)})

@@ -361,6 +361,9 @@ def draw(
 
     folder.mkdir(parents=True, exist_ok=True)
 
+    here = Path(__file__)
+    drawn_by = b"".join(file.read_bytes() for file in (here, *sorted((here.parent / "visuals" / "icons").glob("*.py"))))
+
     def one(step: dict) -> str | None:
         code = codes.get(step["id"])
         if not code:
@@ -370,7 +373,7 @@ def draw(
             "duration": step["duration"], "size": list(size),
             "words": step["params"].get("words", {}).get(step["language"], {}),
         }  # fmt: skip
-        mark = hashlib.sha256(Path(__file__).read_bytes() + json.dumps(job, sort_keys=True).encode()).hexdigest()[:12]
+        mark = hashlib.sha256(drawn_by + json.dumps(job, sort_keys=True).encode()).hexdigest()[:12]
         target = folder / f"{step['id']}_{mark}.mp4"
         if not (target.exists() and target.with_suffix(".json").exists()):
             order = target.with_suffix(".job.json")

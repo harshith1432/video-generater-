@@ -169,3 +169,17 @@ def test_a_scene_keeps_the_background_of_the_lesson():
     kept = linked.keep_ground(code)
     assert "background_color = BLUE" not in kept and "x = f(self.camera.background_color)" in kept
     compile(kept, "a", "exec")
+
+
+def test_the_video_model_of_version_3_gets_the_words_of_the_teacher(models, sample):
+    file = models / "a.json"
+    file.write_text(json.dumps(sample), encoding="utf-8")
+    params = script.to_lesson(sample, "a")["steps"][0]["params"]
+    assert "beat 1: terrible!" in params["spoken_request"] and "{b1}" not in params["spoken_request"]
+    for run, wanted in (("v2", "Create a Manim scene."), ("v3", "Draw one scene of a lesson.")):
+        weights = models / "model" / "runs" / run / "last" / linked.WEIGHTS
+        weights.parent.mkdir(parents=True, exist_ok=True)
+        weights.write_text("x", encoding="utf-8")
+        linked.prepare(file)
+        newest = max((models / "work").rglob("requests.jsonl"), key=lambda path: path.stat().st_mtime_ns)
+        assert json.loads(newest.read_text(encoding="utf-8").splitlines()[0])["request"].startswith(wanted)
