@@ -184,6 +184,44 @@ def test_a_script_is_written_again_when_the_check_of_the_sums_gets_better(models
     assert runs() == 2
 
 
+READER = """import json, pathlib, sys
+files = [pathlib.Path(x) for x in sys.argv[1:sys.argv.index("--model")]]
+with open("read.txt", "a") as f: f.write(" ".join(x.name for x in files) + ";")
+if pathlib.Path("broken").exists(): sys.exit("the card is full")
+for file in files:
+    script = json.loads(file.read_text(encoding="utf-8"))
+    file.with_suffix(".first.json").write_text(json.dumps(script), encoding="utf-8")
+    script["read_over"] = [{"verdict": "use the new"}, {"verdict": "keep the old"}]
+    script["scenes"][1]["needs_a_look"] = {"en": ["The reader is not sure that this is true: Milk is white."]}
+    file.write_text(json.dumps(script), encoding="utf-8")
+"""
+
+
+def test_scripts_are_read_a_second_time(models):
+    folder, text, said = models / "script_model", models / "lesson.txt", []
+    text.write_text("Data types", encoding="utf-8")
+    (folder / "scripts/read_over.py").write_text(READER, encoding="utf-8")
+    (folder / "scripts/polish.py").write_text("an older reading", encoding="utf-8")
+    (folder / "gguf").mkdir()
+    (folder / "gguf/gemma-4-26B_q4_0-it.gguf").touch()
+    assert linked.second_reader(folder) is None
+    linked.write_scripts(text, said.append)
+    assert not (folder / "read.txt").exists()
+    (folder / "scripts/polish.py").write_text("def each_by_itself(): ...", encoding="utf-8")
+    (folder / "broken").touch()
+    with pytest.raises(RuntimeError, match="The second reading stopped: the card is full"):
+        linked.write_scripts(text, said.append)
+    (folder / "broken").unlink()
+    lessons = linked.prepare(text, said.append)
+    assert (folder / "runs.txt").read_text().count(";") == 2  # the script is not written again after the stop
+    assert (folder / "read.txt").read_text() == "lesson_1.json;" * 2
+    assert "The second reading corrected 1 sentences" in said
+    assert [lesson.parent.name for lesson in lessons] == ["lesson_1"]  # the first version is not a lesson
+    assert any(note.startswith(linked.CHECK) and "not sure" in note for note in said)
+    linked.prepare(text)
+    assert (folder / "read.txt").read_text().count(";") == 2
+
+
 def test_a_language_with_missing_scenes_is_left_out(sample):
     sample["scenes"][1]["say"]["kn"] = []
     assert script.to_lesson(sample, "a")["languages"] == ["en", "hi"]

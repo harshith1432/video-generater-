@@ -21,7 +21,7 @@ You give it a lesson plan. It speaks the narration in each language, draws and a
 | 2. Draw a scene for every part | our video model | `data/model` |
 | 3. Speak it, with a built-in or cloned voice | our voice model, `tools/voice_teacher` | `data/voices/teacher` |
 
-`videogen make lesson.txt`, or **New lesson from a text** in the app, runs them one after another. The voice comes before the final drawing: the real time of every word is measured, and each picture change, zoom and sound effect is placed on its word. A scene with a drawing fault is replaced by cards with its main points.
+`videogen make lesson.txt`, or **New lesson from a text** in the app, runs them one after another. Before the drawing, the large teacher model reads the script a second time and corrects false sentences, if it is on the PC (`data/script_model/gguf`). The voice comes before the final drawing: the real time of every word is measured, and each picture change, zoom and sound effect is placed on its word. A scene with a drawing fault is replaced by cards with its main points.
 
 **Status:** the linking is tested with stand-ins for the models. The script model and the voice model are not trained yet.
 

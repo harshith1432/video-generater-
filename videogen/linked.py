@@ -1,6 +1,7 @@
 """Links our models: a lesson text goes in, finished videos come out.
 
 1. The script model reads the lesson and writes a teaching script.
+   A larger model reads the script once more, and corrects sentences that are false.
 2. The video model writes one scene for every part of the script.
 3. The voice speaks, and the pictures are timed to the measured words.
 
@@ -96,6 +97,33 @@ def run(command: list, folder: Path, what: str) -> None:
         raise RuntimeError(f"{what} stopped: {last}")
 
 
+def second_reader(folder: Path) -> Path | None:
+    """The large teacher model on this PC, if the script model's folder has the reading that judges every sentence by itself."""
+    rules = folder / "scripts" / "polish.py"
+    if not (folder / "scripts" / "read_over.py").exists() or not rules.exists():
+        return None
+    if "def each_by_itself" not in rules.read_text(encoding="utf-8"):  # older copies kept false sentences
+        return None
+    return next(iter(sorted(folder.glob("gguf/gemma-4-26B*.gguf"))), None)
+
+
+def scripts_in(kept: Path) -> list[Path]:
+    """The second reading keeps the first version beside a script, as <name>.first.json."""
+    return [file for file in sorted(kept.glob("*.json")) if not file.name.endswith(".first.json")]
+
+
+def read_again(kept: Path, folder: Path, reader: Path, report: Report) -> None:
+    """Every sentence is checked once more before a video is made. A script that was read is not read again after a stop."""
+    check_card()
+    report("The scripts are read a second time, to find false sentences")
+    run([model_python(folder), "scripts/read_over.py", *scripts_in(kept), "--model", reader], folder, "The second reading")
+    changed = sum(
+        note["verdict"] == "use the new"
+        for file in scripts_in(kept) for note in json.loads(file.read_text(encoding="utf-8")).get("read_over", [])
+    )  # fmt: skip
+    report(f"The second reading corrected {changed} sentences")
+
+
 def write_scripts(text: Path, report: Report, languages: list[str] | None = None) -> list[Path]:
     """The script model may split a long lesson into several short ones."""
     folder = settings.home() / "script_model"
@@ -107,13 +135,15 @@ def write_scripts(text: Path, report: Report, languages: list[str] | None = None
     if unknown:
         raise ValueError(f"The script model has not learned to write {' or '.join(unknown)} yet.")
     languages = [code for code in learned if not languages or code in languages]
-    checker = folder / "scripts" / "sums.py"
-    rules = (
-        checker.read_bytes() if checker.exists() else b""
-    )  # scripts that an older check of the sums let through are written again
+    reader = second_reader(folder)
+    # Scripts that an older check of the sums, or an older second reading, let through are written again.
+    checkers = [folder / "scripts" / name for name in ("sums.py", *(("polish.py", "read_over.py") if reader else ()))]
+    rules = b"".join(checker.read_bytes() for checker in checkers if checker.exists())
     mark = hashlib.sha256(text.read_bytes() + f"{adapter} {languages}".encode() + rules).hexdigest()[:8]
     kept = settings.home() / "work" / "scripts" / f"{text.stem}_{mark}"
-    if not (kept / "done").exists():
+    if (kept / "done").exists():
+        return scripts_in(kept)
+    if not (kept / "written").exists():
         check_card()
         report("The script model is reading the lesson")
         kept.mkdir(parents=True, exist_ok=True)
@@ -128,8 +158,11 @@ def write_scripts(text: Path, report: Report, languages: list[str] | None = None
             raise RuntimeError("The script model did not find a lesson in this text.")
         for file in new:
             shutil.copyfile(file, kept / file.name)
-        (kept / "done").touch()
-    return sorted(kept.glob("*.json"))
+        (kept / "written").touch()
+    if reader:
+        read_again(kept, folder, reader, report)
+    (kept / "done").touch()
+    return scripts_in(kept)
 
 
 def draw_scenes(lesson_file: Path, report: Report) -> None:
