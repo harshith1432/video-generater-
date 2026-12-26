@@ -249,8 +249,8 @@ def test_the_video_model_of_version_3_gets_the_words_of_the_teacher(models, samp
     file = models / "a.json"
     file.write_text(json.dumps(sample), encoding="utf-8")
     params = script.to_lesson(sample, "a")["steps"][0]["params"]
-    assert "beat 1: terrible!" in params["spoken_request"] and "{b1}" not in params["spoken_request"]
-    for run, wanted in (("v2", "Create a Manim scene."), ("v3", "Draw one scene of a lesson.")):
+    assert "(beat 1): terrible!" in params["spoken_request"] and "{b1}" not in params["spoken_request"]
+    for run, wanted in (("v2", "Create a Manim scene."), ("v3", "Plan the pictures of one scene of a lesson.")):
         weights = models / "model" / "runs" / run / "last" / linked.WEIGHTS
         weights.parent.mkdir(parents=True, exist_ok=True)
         weights.write_text("x", encoding="utf-8")

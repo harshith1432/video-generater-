@@ -20,7 +20,7 @@ try:
 except ImportError:
     from names import known, words_of
 
-KIT = set("Icon Headline Banner Cards Steps Flow Choices Split Lanes Fact Buttons Dots Screen Speech Place Arrive Leave".split())  # these are not drawings
+KIT = set("Icon Headline Banner Cards Steps Flow Choices Split Lanes Fact Buttons Dots Screen Speech Place Arrive Leave Film".split())  # these are not drawings
 HERE = Path(__file__).resolve().parent
 HEIGHT, WIDEST = 2.0, 2.8
 COLOURS = {
@@ -556,9 +556,9 @@ def missing_names(code: str) -> dict:
 def add_to(space: dict, code: str) -> None:
     """Call this before the scene's code runs in space."""
     try:
-        from . import kit
+        from . import board, kit
     except ImportError:
-        import kit
-    space.update(kit.NAMES, Icon=Icon, icon=icon)
+        import board, kit
+    space.update(kit.NAMES | board.NAMES, Icon=Icon, icon=icon)
     space.update({name: answer(name) for name in unknown_things(code)})
     space.update(missing_names(code))

@@ -45,17 +45,6 @@ def known(words: list[str]) -> str | None:
     return next((NAMES[x] for x in forms if x in NAMES), None)
 
 
-LINKS = json.loads((Path(__file__).resolve().parent / "links.json").read_text(encoding="utf-8")) if (Path(__file__).resolve().parent / "links.json").exists() else {}  # word of a lesson -> pictures that show it, see picture_words.py
-
-
-def fitting(text: str, most: int = 6) -> list[str]:
-    """The pictures for the spoken words of a teacher: the things that are named, and pictures for ideas such as proof or danger."""
-    found = mentioned(text, 99)
-    for word in words_of(text):
-        found += LINKS.get(word) or LINKS.get(re.sub(r"s$", "", word)) or []
-    return list(dict.fromkeys(x for x in found if x in NAMES))[:most]
-
-
 def uncoloured(words: list[str]) -> list[str]:
     """red car is a car: icons.py paints it. A colour alone stays."""
     words = [w.lower() for w in words]

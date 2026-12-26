@@ -2,7 +2,7 @@
 
 A scene says what to show, and the kit decides about places, sizes and colours, so that nothing overlaps and every text can be read.
 Every thing is a VGroup of parts: steps[0] is the first step. self.play(Arrive(steps[0])) brings it in, and Leave takes it out.
-icons.add_to puts these names into a scene, for the checker and for the app. The guide for a model is kit_guide.txt.
+icons.add_to puts these names into a scene, for the checker and for the app. From version 3 on, the model writes a plan (plan.py) and board.py draws it with these shapes.
 """
 import inspect
 
@@ -435,7 +435,8 @@ class Place(Kit):
         self.floor = -1.65
         parts = [block(back, WIDTH, HEIGHT)]
         if more == "window":
-            parts += [block(PAPER, 3.6, 3.4, 4.6, 1.5), *(block("#A6DCF2", 1.6, 1.5, 4.6 + a * 0.87, 1.5 + b * 0.82) for a in (-1, 1) for b in (-1, 1))]
+            pane = lambda colour, w, h, x, y: m.Polygon([x - w / 2, y - h / 2, 0], [x + w / 2, y - h / 2, 0], [x + w / 2, y + h / 2, 0], [x - w / 2, y + h / 2, 0]).set_fill(m.ManimColor(colour), 1).set_stroke(width=0)  # things may stand before a window, so it is no box for the checker
+            parts += [pane(PAPER, 3.6, 3.4, 4.6, 1.5), *(pane("#A6DCF2", 1.6, 1.5, 4.6 + a * 0.87, 1.5 + b * 0.82) for a in (-1, 1) for b in (-1, 1))]
         elif more:
             for x, w, h in ((-4.2, 9.5, 3.0), (3.6, 10.5, 2.2)):
                 parts.append(m.Polygon(*[[float(np.clip(x + w / 2 * np.cos(a), -WIDTH / 2, WIDTH / 2)), self.floor + h / 2 * np.sin(a), 0] for a in np.linspace(0, np.pi, 60)]).set_fill(m.ManimColor(more), 1).set_stroke(width=0))
@@ -448,8 +449,8 @@ class Place(Kit):
             if sun and more != "window":
                 parts.append(m.Circle(radius=0.65).set_fill(m.ManimColor("#FFE9A8" if self.kind == "night" else "#FFD23F"), 1).set_stroke(width=0).move_to([5.4, 2.6, 0]))
         if any(x in asked for x in ("lake", "river", "pond")):  # water on the right half of the ground
-            parts += [m.Ellipse(width=6.6, height=1.5).set_fill(m.ManimColor("#3F9FEA"), 1).set_stroke(width=0).move_to([3.0, self.floor - 1.15, 0])]
-            parts += [m.Line([x, y, 0], [x + 0.9, y, 0]).set_stroke(m.ManimColor("#D5F1FF"), 5) for x, y in ((1.2, self.floor - 1.0), (3.4, self.floor - 1.35), (4.3, self.floor - 0.85))]
+            parts += [m.Ellipse(width=6.6, height=1.05).set_fill(m.ManimColor("#3F9FEA"), 1).set_stroke(width=0).move_to([3.0, self.floor - 1.55, 0])]
+            parts += [m.Line([x, y, 0], [x + 0.9, y, 0]).set_stroke(m.ManimColor("#D5F1FF"), 5) for x, y in ((1.2, self.floor - 1.45), (3.4, self.floor - 1.75), (4.3, self.floor - 1.35))]
         super().__init__(*parts)
         self.coming = "fade"
 

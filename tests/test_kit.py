@@ -36,13 +36,18 @@ def test_kit_scenes_are_drawn_in_every_kind_of_look(name, tmp_path):
         assert min(white) > 8000
 
 
-def test_the_request_names_the_pictures_of_each_part():
+def test_the_request_cuts_the_words_into_parts():
     from videogen.visuals.icons.kit_prompt import request
 
-    lines = [{"say": "A *farmer* looks at the river. {b1} The sun shines on a brick wall."}]
+    lines = [
+        {"say": "A *farmer* looks at the wide river. He waits there for the first rain. {b1} The sun shines on a brick wall."}
+    ]
     asked = request({"tell": "Water", "say": {"en": lines}, "on_screen": {"en": ["River", "Tiny blue dots"]}}, "The water cycle")
-    assert asked.startswith("Draw one scene of a lesson. The lesson: The water cycle.")
-    assert "at the start: farmer, river; beat 1: sun, wall" in asked
+    assert asked.startswith("Plan the pictures of one scene of a lesson. The lesson: The water cycle.")
+    assert (
+        "\n1 (start): A farmer looks at the wide river.\n2 (start): He waits there for the first rain.\n3 (beat 1): The sun"
+        in asked
+    )
     assert asked.endswith("Words for the screen: River")  # a label that only describes a drawing is left out
 
 
@@ -52,9 +57,50 @@ def test_the_request_takes_things_and_the_place_from_the_plan_but_no_boxes():
     scene = {
         "tell": "Clues",
         "show": "place: office. On the left stands icon: detective. A blue rectangle labelled Wall.",
-        "beats": [{"change": "icon: red envelope appears."}],
+        "beats": [{"change": "icon: red envelope comes in. icon: lock comes in."}],
         "say": {"en": [{"say": "Asha looks closely. {b1} She is careful."}]},
     }
     asked = request(scene)
-    assert "The place: office\nPictures that may fit: at the start: detective; beat 1: envelope" in asked
+    assert "The place: office\nThe script asks for: detective, envelope, lock" in asked
     assert "rectangle" not in asked and "wall" not in asked
+
+
+def test_a_scene_never_has_more_than_eight_parts():
+    from videogen.visuals.icons.kit_prompt import cut_all
+
+    said = ["One short sentence stands here. " * 6, "Another sentence that is spoken. " * 6, "Last words."]
+    found = cut_all([words.strip() for words in said])
+    assert len(found) == 8 and [beat for beat, _ in found] == sorted(beat for beat, _ in found)
+    assert " ".join(words for _, words in found) == " ".join(words.strip() for words in said)
+
+
+ASKED = "Plan the pictures of one scene of a lesson.\nThe teacher says:\n1 (start): A boy has bread.\n2 (beat 1): It gets old.\n3 (beat 2): Two ways."
+PICTURES = [
+    {"part": 1, "sees": "a boy", "kind": "story", "place": "kitchen", "things": [{"thing": "young boy", "name": "Ravi"}, {"thing": "table"}, {"thing": "bread", "on": "table"}]},
+    {"part": 2, "sees": "old bread", "kind": "story", "place": "kitchen", "things": [{"thing": "table"}, {"thing": "bread", "on": "table", "mark": "wrong"}, {"thing": "flux capacitor"}]},
+    {"part": 3, "sees": "two ways", "kind": "compare", "things": [{"thing": "table", "name": "Warm"}, {"thing": "fridge", "name": "Cold", "mark": "right"}]},
+]  # fmt: skip
+
+
+def test_a_plan_becomes_a_scene(tmp_path):
+    from videogen.visuals.icons import plan
+
+    pictures = plan.read("```json\n" + plan.compact(PICTURES) + "\n```")
+    assert pictures == PICTURES
+    assert [problem for problem in plan.problems(pictures, ASKED)] == [
+        'Part 2: there is no drawing "flux capacitor". Choose another thing from the list.'
+    ]
+    code = plan.to_code(pictures, ASKED)
+    assert "flux" not in code and "# beat 1: old bread" in code
+    step = {"id": "s", "template": "made", "theme": "daylight", "language": "en", "duration": 7.0, "params": {}}
+    step["beats"] = [{"time": 2.5}, {"time": 5.0}]
+    said = []
+    made.draw([step], {"s": code}, (426, 240), tmp_path, said.append)
+    assert not said and step["clip"]
+
+
+@pytest.mark.parametrize("answer", ["", "I can't", '{"pictures": 3}', '{"pictures": ["x"]}', "{broken"])
+def test_an_answer_that_is_no_plan_is_refused(answer):
+    from videogen.visuals.icons import plan
+
+    assert plan.read(answer) == [] and plan.problems([], ASKED)

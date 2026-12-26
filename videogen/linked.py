@@ -170,7 +170,9 @@ def draw_scenes(lesson_file: Path, report: Report) -> None:
     lesson = json.loads(lesson_file.read_text(encoding="utf-8"))
     folder = settings.home() / "model"
     adapter = newest_adapter(folder, ("best", "last"))
-    kit = bool(adapter) and version(adapter.parent) >= 3  # it learned to draw from the teacher's words, with the drawing kit
+    kit = (
+        bool(adapter) and version(adapter.parent) >= 3
+    )  # it learned to draw from the teacher's words, and answers with a plan that board.py draws
     requests = {
         step["id"]: (step["params"].get("spoken_request") if kit else "") or step["params"]["request"]
         for step in lesson["steps"] if step["template"] == "made"
