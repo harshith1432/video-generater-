@@ -16,8 +16,14 @@ except ImportError:
 PLACES = ["office", "classroom", "home", "shop", "lab", "field", "farm", "village", "garden", "forest", "park", "lake", "river", "street", "city", "desert", "sea", "beach", "night", "space", "hospital", "bank", "market", "kitchen"]
 KINDS = ["story", "cards", "flow", "steps", "compare", "bars", "screen", "board", "big", "same"]
 MARKS = {"right": "check mark", "wrong": "cross mark", "question": "question mark", "danger": "warning", "idea": "light bulb", "locked": "lock", "fire": "fire", "money": "coin"}
-DOES = ["shakes", "jumps", "turns", "grows", "shrinks", "falls", "goes to the next", "leads to the next"]
+DOES = ["shakes", "jumps", "turns", "grows", "shrinks", "falls", "disappears", "goes to the next", "leads to the next"]
 MOST = {"story": 5, "cards": 6, "flow": 5, "steps": 5, "compare": 2, "bars": 5, "screen": 2, "board": 2, "big": 1}
+PEOPLE = {
+    "baby", "boy", "child", "elder", "girl", "old man", "old woman", "man", "woman", "person", "person walking", "person running", "artist", "astronaut", "cook", "detective", "doctor", "engineer", "factory worker", "farmer", "firefighter", "judge", "office worker",
+    "person bowing", "person raising hand", "person saying no", "person saying yes", "person shrugging", "pilot", "police officer", "programmer", "scientist", "security guard", "singer", "student", "teacher", "thief", "worker"}  # fmt: skip
+EXACT = {"fingerprint", "memory chip", "network", "web link", "error message", "deleted folder", "barrier tape", "unplugged cable", "hash code", "photo", "river bank", "blank book", "data table", "sun rays", "chat message", "database"}  # a label with one of these names gets this drawing
+SCREENS = {"computer", "laptop", "code", "computer switched off"}  # the screen itself
+ROOM = {"school": "classroom", "class": "classroom", "kitchen": "kitchen", "cook": "kitchen", "shopkeeper": "shop", "customer": "shop", "house": "village", "farmer": "farm", "road": "street", "car": "street", "computer": "office", "scientist": "lab", "doctor": "hospital", "ship": "sea", "planet": "space", "star": "space", "tree": "park"}
 PART = re.compile(r"^(\d+) \((start|beat \d+)\): (.*)$", re.M)
 SPEED = 14.0  # letters that a voice speaks in a second
 
@@ -28,14 +34,23 @@ def _text(most): return {"type": "string", "maxLength": most}
 THING = {"type": "object", "required": ["thing"], "additionalProperties": False, "properties": {
     "thing": {"type": "string", "minLength": 2, "maxLength": 30}, "name": _text(28), "note": _text(44), "says": _text(60), "on": _text(30), "many": {"type": "integer", "minimum": 1, "maximum": 20}, "value": {"type": "number"},
     "mark": {"type": "string", "enum": list(MARKS)}, "does": {"type": "string", "enum": DOES}}}  # fmt: skip
-PICTURE = {"type": "object", "required": ["part", "sees", "kind", "things"], "additionalProperties": False, "properties": {
-    "part": {"type": "integer", "minimum": 1, "maximum": 8}, "sees": {"type": "string", "minLength": 8, "maxLength": 120}, "kind": {"type": "string", "enum": KINDS}, "place": {"type": "string", "enum": PLACES},
-    "things": {"type": "array", "items": THING, "maxItems": 6}, "lines": {"type": "array", "items": _text(46), "maxItems": 5}, "title": _text(36), "remember": _text(56)}}  # fmt: skip
+
+
+def _form(kinds, fewest, most, thing="thing", **more):
+    """The form of a picture of these kinds. more: what only they need, and always."""
+    head = {"part": {"type": "integer", "minimum": 1, "maximum": 8}, "sees": {"type": "string", "minLength": 8, "maxLength": 120}, "kind": {"type": "string", "enum": kinds}}
+    tail = {"things": {"type": "array", "items": {"$ref": f"#/$defs/{thing}"}, "minItems": fewest, "maxItems": most}, "title": _text(36), "remember": _text(56)}
+    return {"type": "object", "required": ["part", "sees", "kind", *more, "things"], "additionalProperties": False, "properties": head | more | tail}
+
+
+LINES = {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 46}, "minItems": 1, "maxItems": 5}
+FORMS = [_form(["story"], 1, 5, place={"type": "string", "enum": PLACES}), _form(["screen", "board"], 0, 1, lines=LINES), _form(["compare"], 2, 2), _form(["cards", "flow", "steps"], 1, 5), _form(["bars"], 1, 5, "amount"), _form(["big"], 1, 1), _form(["same"], 0, 0)]
 
 
 def schema(count):
     """For a server that can hold a model to a form. count: the number of parts."""
-    return {"type": "object", "required": ["pictures"], "additionalProperties": False, "properties": {"pictures": {"type": "array", "items": PICTURE, "minItems": count, "maxItems": count}}}
+    return {"type": "object", "required": ["pictures"], "additionalProperties": False, "properties": {"pictures": {"type": "array", "items": {"anyOf": FORMS}, "minItems": count, "maxItems": count}},
+            "$defs": {"thing": THING, "amount": THING | {"required": ["thing", "value"]}}}
 
 
 def parts(request):
@@ -76,9 +91,16 @@ def read(text):
             if isinstance(t.get("value"), (int, float)) and not isinstance(t["value"], bool): new["value"] = t["value"]
             if t.get("mark") in MARKS: new["mark"] = t["mark"]
             if t.get("does") in DOES: new["does"] = t["does"]
+            named = known([w for w in words_of(new.get("name", "")) if w not in ("the", "a", "an")]) if new.get("name", "").lower() != "data" else None; drawn = picture_name(new["thing"])
+            if named and named != drawn and (named in EXACT or (named in PEOPLE and drawn in PEOPLE)): new["thing"] = named  # "man", named Farmer: there is a farmer
             p["things"].append(new)
         lines = [str(v).rstrip()[:46] for v in x.get("lines") or [] if str(v).strip()][:5]
-        if lines and kind in ("screen", "board"): p["lines"] = lines
+        if kind in ("screen", "board"):
+            shown = [t for t in p["things"] if picture_name(t["thing"]) in SCREENS] if kind == "screen" else []  # the screen is drawn anyway: what they are called stands on it
+            if not lines: 
+                typed = [t for t in shown if picture_name(t["thing"]) == "code" and t.get("name")] or shown; lines = [v[:46] for t in typed for v in (t.get("name"), t.get("note")) if v][:4]
+            if lines: p["lines"] = lines
+            p["things"] = [t for t in p["things"] if t not in shown]
         if kind == "story" and x.get("place") in PLACES: p["place"] = x["place"]
         for k, n in (("title", 36), ("remember", 56)):
             if v := _word(x.get(k), n): p[k] = v
@@ -116,8 +138,28 @@ def problems(pictures, request):
         elif not n: bad.append(f"{at}it has no things.")
         if p["kind"] in ("cards", "flow", "steps", "bars", "compare") and n == 1 and not _grows(pictures, p): bad.append(f"{at}{p['kind']} needs two or more things. For one thing use story or big.")
         if p["kind"] == "bars" and any("value" not in t for t in p["things"]): bad.append(f"{at}every thing of bars needs its value, a number.")
+        if p["kind"] == "compare" and n == 2 and picture_name(p["things"][0]["thing"]) == picture_name(p["things"][1]["thing"]) and not different(p["things"]): bad.append(f"{at}both sides show the same drawing. Show the difference with another drawing, or with many.")
         if n > MOST.get(p["kind"], 6): bad.append(f"{at}at most {MOST[p['kind']]} things fit into {p['kind']}.")
     return bad
+
+
+SMALLER = re.compile(r"\b(small|little|less|few|weak|tiny|short|low|slow|minor)", re.I); LARGER = re.compile(r"\b(big|large|huge|more|many|strong|great|tall|long|high|fast|major|massive)", re.I); LESS = re.compile(r"\b(without|no|not|empty|gone|lost|missing|blank|deleted|wiped)\b", re.I)
+
+
+def different(two):
+    """How the same drawing on both sides of a comparison differs: (size, how clear) for each. None if it does not."""
+    said = [f"{t.get('name', '')} {t.get('note', '')}" for t in two]; looks = []
+    for k in (0, 1):
+        size = 0.55 if SMALLER.search(said[k]) or (LARGER.search(said[1 - k]) and not LARGER.search(said[k])) else 1.0
+        looks.append((size, 0.3 if LESS.search(said[k]) and not LESS.search(said[1 - k]) else 1.0))
+    return looks if looks[0] != looks[1] else [(1.0, 1.0)] * 2 if two[0].get("many", 1) != two[1].get("many", 1) else None
+
+
+def where(sees, things):
+    """A place for a story whose plan names none."""
+    said = " ".join([sees, *things]).lower()
+    if {"sun", "cloud", "moon", "sun behind cloud", "rain", "rain cloud", "rainbow"} & set(things): said += " park"
+    return next((p for p in PLACES if re.search(rf"\b{p}\b", said)), None) or next((p for w, p in ROOM.items() if re.search(rf"\b{w}s?\b", said)), None)
 
 
 def _grows(pictures, p):
@@ -127,7 +169,7 @@ def _grows(pictures, p):
 
 def mended(pictures, request):
     """A plan that can always be drawn: what has no drawing is left out, and what does not fit its kind gets another kind."""
-    given = {p["part"]: p for p in reversed(pictures)}; out = []; place = "classroom"
+    given = {p["part"]: p for p in reversed(pictures)}; out = []; place = "office"
     for n, _, said in parts(request):
         p = dict(given.get(n) or {"part": n, "sees": "", "kind": "same", "things": []}); p["things"] = [dict(t, thing=name) for t in p["things"] if (name := picture_name(t["thing"]))][: MOST.get(p["kind"], 6)]
         count = len(p["things"])
@@ -136,7 +178,7 @@ def mended(pictures, request):
         if p["kind"] in ("cards", "flow", "steps", "bars", "compare") and count == 1 and not _grows(pictures, given[n]): p["kind"] = "story"
         if p["kind"] not in ("screen", "board", "same") and not count: p["kind"] = "same"
         if p["kind"] == "same" and not out: p = {"part": n, "sees": "", "kind": "story", "things": [{"thing": "teacher"}]}
-        if p["kind"] == "story": place = p.setdefault("place", place)
+        if p["kind"] == "story": place = p.setdefault("place", where(p["sees"], [t["thing"] for t in p["things"]]) or place)
         out.append(p)
     return out
 

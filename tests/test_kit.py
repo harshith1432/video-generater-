@@ -99,6 +99,55 @@ def test_a_plan_becomes_a_scene(tmp_path):
     assert not said and step["clip"]
 
 
+def test_a_screen_says_what_its_computer_was_called():
+    from videogen.visuals.icons import plan
+
+    given = [
+        {
+            "part": 1,
+            "sees": "code",
+            "kind": "screen",
+            "things": [{"thing": "computer", "name": "Python"}, {"thing": "code", "name": "print(5)"}, {"thing": "boy"}],
+        }
+    ]
+    assert plan.read(plan.compact(given))[0] == {
+        "part": 1,
+        "sees": "code",
+        "kind": "screen",
+        "things": [{"thing": "boy"}],
+        "lines": ["print(5)"],
+    }
+
+
+def test_a_label_finds_the_drawing_it_names():
+    from videogen.visuals.icons import plan
+
+    given = [
+        {
+            "part": 1,
+            "sees": "x",
+            "kind": "story",
+            "things": [
+                {"thing": "hand", "name": "Fingerprint"},
+                {"thing": "man", "name": "Farmer"},
+                {"thing": "dog", "name": "Star"},
+            ],
+        }
+    ]
+    assert [t["thing"] for t in plan.read(plan.compact(given))[0]["things"]] == ["fingerprint", "farmer", "dog"]
+
+
+def test_both_sides_of_a_comparison_must_differ():
+    from videogen.visuals.icons.plan import different
+
+    assert different([{"thing": "fire", "name": "Small fire"}, {"thing": "fire", "name": "Big fire"}]) == [
+        (0.55, 1.0),
+        (1.0, 1.0),
+    ]
+    assert different([{"thing": "jar", "name": "Full jar"}, {"thing": "jar", "name": "Empty jar"}])[1] == (1.0, 0.3)
+    assert different([{"thing": "book", "name": "List"}, {"thing": "book", "name": "History"}]) is None
+
+
 @pytest.mark.parametrize("answer", ["", "I can't", '{"pictures": 3}', '{"pictures": ["x"]}', "{broken"])
 def test_an_answer_that_is_no_plan_is_refused(answer):
     from videogen.visuals.icons import plan

@@ -331,7 +331,150 @@ def blood_vessel():
     return [slab(2.6, 1.3, "#C62828", round_=0.1), slab(2.6, 0.9, "#FF8A80", round_=0.02)] + [flat(m.Ellipse(width=0.46, height=0.34), c).move_to([x, y, 0]) for (x, y) in ((-0.9, 0.15), (-0.3, -0.18), (0.3, 0.17), (0.9, -0.12)) for c in ("#D32F2F",)] + [flat(m.Ellipse(width=0.2, height=0.14), "#A31F1F").move_to([x, y, 0]) for x, y in ((-0.9, 0.15), (-0.3, -0.18), (0.3, 0.17), (0.9, -0.12))]
 
 
-OWN = {"stack of coins": coins, "solar panel": solar_panel, "blood vessel": blood_vessel, "samosa": samosa} | {x.__name__: x for x in (glass, pizza, leaf, cell, road, bottle, beaker, table, shelf, blackboard, spring, pendulum, tap, weight, switch, fan, pulley, ramp, cupboard, fridge, soil, seed, calculator, virus, flask, bag, bridge, wall, lake, river, straw, ball, sugar, sack, chip, server, code, pipe, canal, laddu, coal, molecule, forest, stall, spices, stove, wire, cloth, gold)}
+def arc(r, start, angle, colour, width=5, at=(0, 0), tall=1.0):
+    return m.Arc(radius=r, start_angle=start, angle=angle).stretch(tall, 1, about_point=ORIGIN).shift([*at, 0]).set_stroke(colour, width).set_fill(opacity=0)
+
+
+def hand_arrow(x, y, size=1.0):
+    """The arrow of a computer mouse. Its point is at x, y."""
+    shape = [(0, 0), (0, -1.0), (0.24, -0.78), (0.4, -1.14), (0.58, -1.06), (0.42, -0.71), (0.72, -0.68)]
+    return poly([(x + a * size, y + b * size) for a, b in shape], "#221E1C").set_stroke("#FFFFFF", 4)
+
+
+def cross(x, y, size, colour="#E23B2A"):
+    bar = lambda a: slab(size * 1.25, size * 0.32, colour, (x, y), 0.05).rotate(a)
+    return [bar(m.PI / 4), bar(-m.PI / 4)]
+
+
+def window(colour="#FFFFFF", top="#8FA0B8"):
+    return [slab(2.6, 2.0, top, round_=0.12), slab(2.44, 1.56, colour, (0, -0.14), 0.05), *dots([(-1.1, 0.82), (-0.9, 0.82), (-0.7, 0.82)], 0.06, "#FFFFFF")]
+
+
+def fingerprint():
+    rows = [arc(r, -0.5, m.PI + 1.0, "#2553D8", 7, (0, 0.05), 1.25) for r in (0.24, 0.42, 0.6)]
+    return [flat(m.Ellipse(width=1.75, height=2.2), "#DCE8FF"), *rows, line([(0, 0.1), (0.02, -0.35), (-0.08, -0.75)], "#2553D8", 7), line([(0.24, -0.05), (0.26, -0.5), (0.18, -0.85)], "#2553D8", 7), line([(-0.24, -0.05), (-0.25, -0.4), (-0.34, -0.7)], "#2553D8", 7)]
+
+
+def memory_chip():
+    return [slab(2.7, 1.0, "#2E9E5B", (0, 0.1), 0.05), *[slab(0.48, 0.6, "#2B3448", (x, 0.18), 0.04) for x in (-0.98, -0.33, 0.33, 0.98)], *[slab(0.12, 0.26, "#FFC933", (-1.2 + 0.2 * k, -0.45), 0.01) for k in range(13) if k != 5]]
+
+
+def computer_at(x, y):
+    return [slab(0.8, 0.56, "#33415A", (x, y), 0.06), slab(0.66, 0.42, "#5BC8F5", (x, y), 0.02), slab(0.16, 0.14, "#33415A", (x, y - 0.33), 0.0), slab(0.46, 0.08, "#33415A", (x, y - 0.42), 0.02)]
+
+
+def network():
+    ends = [(-1.05, 0.75), (1.05, 0.75), (-1.05, -0.65), (1.05, -0.65)]
+    return [*[line([(0, 0.05), e], "#2E9E5B", 9) for e in ends], *[x for e in ends for x in computer_at(*e)], slab(0.6, 0.6, "#F48A1D", (0, 0.05), 0.1), *dots([(-0.14, 0.05), (0.0, 0.05), (0.14, 0.05)], 0.05, "#FFFFFF")]
+
+
+def mouse_pointer():
+    rays = [line([(-0.75 + 0.42 * a, 0.95 + 0.42 * b), (-0.75 + 0.75 * a, 0.95 + 0.75 * b)], "#F48A1D", 8) for a, b in ((-1, 0.1), (-0.7, 0.75), (0.1, 1), (-0.75, -0.65), (0.8, 0.6))]
+    return [*rays, hand_arrow(-0.62, 0.85, 1.6)]
+
+
+def web_link():
+    return [*window(), slab(1.9, 0.2, "#2553D8", (-0.1, 0.25), 0.04), slab(1.9, 0.05, "#2553D8", (-0.1, 0.05), 0.0), slab(1.4, 0.12, "#CFD8E3", (-0.35, -0.3), 0.04), slab(1.7, 0.12, "#CFD8E3", (-0.2, -0.55), 0.04), hand_arrow(0.45, 0.2, 0.85)]
+
+
+def web_page():
+    return [*window(), slab(2.2, 0.36, "#2553D8", (0, 0.38), 0.03), slab(0.95, 0.75, "#A6DCF2", (-0.62, -0.35), 0.03), poly([(-1.05, -0.7), (-0.7, -0.2), (-0.35, -0.7)], "#2E9E5B"), *[slab(0.95, 0.12, "#B8C4D2", (0.55, y), 0.04) for y in (-0.08, -0.35, -0.62)]]
+
+
+def error_message():
+    return [*window("#FFFFFF", "#E23B2A"), flat(m.Circle(0.42), "#E23B2A").move_to([-0.6, -0.1, 0]), *cross(-0.6, -0.1, 0.42, "#FFFFFF"), *[slab(w, 0.14, "#B8C4D2", (0.1 + w / 2, y), 0.04) for w, y in ((0.95, 0.1), (0.75, -0.18))], slab(0.7, 0.24, "#33415A", (0, -0.7), 0.06)]
+
+
+def deleted_folder():
+    return [slab(1.0, 0.4, "#D99A2B", (-0.7, 0.7), 0.08), slab(2.5, 1.6, "#D99A2B", (0, -0.05), 0.1), slab(2.5, 1.36, "#FFC933", (0, -0.17), 0.1), flat(m.Circle(0.55), "#FFFFFF").move_to([0, -0.17, 0]), *cross(0, -0.17, 0.62)]
+
+
+def barrier_tape():
+    stripes = [poly([(x, -0.22), (x + 0.3, -0.22), (x + 0.55, 0.22), (x + 0.25, 0.22)], "#221E1C") for x in (-1.2, -0.65, -0.1, 0.45)]
+    posts = [x for a in (-1.25, 1.25) for x in (slab(0.16, 1.9, "#8A94A3", (a, 0), 0.03), slab(0.6, 0.14, "#5C6675", (a, -0.95), 0.04), *dots([(a, 0.98)], 0.13, "#E23B2A"))]
+    strip = lambda y: [x.shift(UP * y) for x in (slab(2.34, 0.44, "#FFC933", (0, 0), 0.0), *[a.copy() for a in stripes])]
+    return [*posts, *strip(0.5), *strip(-0.25)]
+
+
+def unplugged_cable():
+    return [line([(-1.45, -0.5), (-1.2, -0.5), (-1.0, -0.1), (-0.85, 0)], "#33415A", 12), slab(0.5, 0.6, "#33415A", (-0.6, 0), 0.08), slab(0.26, 0.09, "#A9B8CA", (-0.24, 0.15), 0.01), slab(0.26, 0.09, "#A9B8CA", (-0.24, -0.15), 0.01), slab(0.6, 0.9, "#2553D8", (1.0, 0), 0.1), slab(0.14, 0.12, "#101A33", (0.78, 0.15), 0.01), slab(0.14, 0.12, "#101A33", (0.78, -0.15), 0.01),
+            *[line([(0.3 + 0.0 * k, 0.45 * k), (0.3 + 0.16 * (k == 0), 0.75 * k + 0.0)], "#F48A1D", 7) for k in (-1, 1)], line([(0.12, 0.42), (-0.02, 0.68)], "#F48A1D", 7), line([(0.12, -0.42), (-0.02, -0.68)], "#F48A1D", 7)]
+
+
+def ones_and_zeros(rows, colour, wide=0.42, tall=0.5):
+    out = []
+    for r, row in enumerate(rows):
+        for c, one in enumerate(row):
+            x, y = (c - (len(row) - 1) / 2) * wide, ((len(rows) - 1) / 2 - r) * tall
+            out.append(slab(0.09, 0.3, colour, (x, y), 0.02) if one == "1" else m.Ellipse(width=0.2, height=0.3).move_to([x, y, 0]).set_stroke(colour, 5).set_fill(opacity=0))
+    return out
+
+
+def binary_code():
+    return [slab(2.6, 1.9, "#14284F", round_=0.12), *ones_and_zeros(("10110", "01001", "11010"), "#4CE06B")]
+
+
+def hash_code():
+    grid = [line([(-0.78, y), (-0.12, y)], "#221E1C", 9) for y in (0.17, -0.13)] + [line([(x - 0.06, -0.38), (x + 0.06, 0.42)], "#221E1C", 9) for x in (-0.58, -0.32)]
+    return [poly([(-1.4, 0), (-1.0, 0.65), (1.3, 0.65), (1.3, -0.65), (-1.0, -0.65)], "#FFC933"), *dots([(-1.1, 0)], 0.09, "#FFFFFF"), *grid, *[slab(0.2, h, "#221E1C", (0.15 + 0.27 * k, -0.25 + h / 2), 0.02) for k, h in enumerate((0.5, 0.25, 0.6, 0.38))]]
+
+
+def photo():
+    return [slab(2.0, 2.2, "#FFFFFF", round_=0.05), slab(1.7, 1.45, "#A6DCF2", (0, 0.2), 0.02), poly([(-0.85, -0.52), (-0.3, 0.35), (0.1, -0.1), (0.4, 0.2), (0.85, -0.52)], "#2E9E5B"), *dots([(0.5, 0.6)], 0.17, "#FFC933")]
+
+
+def arrow():
+    return [poly([(-1.3, 0.3), (0.3, 0.3), (0.3, 0.75), (1.3, 0), (0.3, -0.75), (0.3, -0.3), (-1.3, -0.3)], "#E23B2A")]
+
+
+def sand():
+    return [poly([(-1.4, -0.7), (-0.7, 0.15), (-0.2, 0.5), (0.3, 0.25), (1.4, -0.7)], "#EDBE72"), poly([(-0.2, 0.5), (0.3, 0.25), (1.4, -0.7), (0.2, -0.7)], "#D99A4E"), *dots([(-0.75, -0.35), (-0.4, 0.0), (-0.3, -0.45), (0.35, -0.2), (0.75, -0.5)], 0.045, "#B97A34")]
+
+
+def farm_field():
+    rows = [poly([(x * 0.45 - 0.06, 0.55), (x * 0.45 + 0.06, 0.55), (x + 0.14, -0.9), (x - 0.14, -0.9)], "#7A4A2C") for x in (-1.0, -0.5, 0, 0.5, 1.0)]
+    return [poly([(-0.75, 0.55), (0.75, 0.55), (1.45, -0.9), (-1.45, -0.9)], "#A9743F"), *rows, *[flat(m.Ellipse(width=0.12 + 0.1 * k, height=0.16 + 0.13 * k), "#3FAE5A").move_to([x * (0.45 + 0.2 * k) + 0.14 + 0.03 * k, 0.38 - 0.48 * k, 0]) for k in range(3) for x in (-1.0, -0.5, 0, 0.5)]]
+
+
+def river_bank():
+    return [poly([(-1.4, 0.6), (-0.1, 0.6), (0.25, 0.1), (0.2, -0.35), (0.55, -0.9), (-1.4, -0.9)], "#B9824A"), poly([(-1.4, 0.8), (-0.05, 0.8), (0.1, 0.5), (-0.1, 0.42), (-1.4, 0.42)], "#3FAE5A"), poly([(0.25, 0.0), (1.4, 0.0), (1.4, -0.9), (0.55, -0.9), (0.2, -0.35)], "#3F9FEA"), line([(0.6, -0.3), (1.15, -0.3)], "#D5F1FF", 6), line([(0.8, -0.6), (1.25, -0.6)], "#D5F1FF", 6)]
+
+
+def blank_book():
+    page = lambda k: poly([(0, -0.7), (0, 0.65), (k * 0.55, 0.8), (k * 1.25, 0.7), (k * 1.25, -0.65), (k * 0.55, -0.55)], "#FFFFFF" if k > 0 else "#F1EDE4")
+    return [slab(2.75, 1.55, "#B4232A", (0, -0.02), 0.06), page(-1), page(1), line([(0, -0.7), (0, 0.65)], "#C9C2B4", 5)]
+
+
+def computer_switched_off():
+    return [slab(2.5, 1.6, "#8A94A3", (0, 0.25), 0.1), slab(2.25, 1.35, "#15181F", (0, 0.25), 0.03), slab(0.4, 0.3, "#8A94A3", (0, -0.65), 0.0), slab(1.2, 0.14, "#6B7480", (0, -0.85), 0.04), poly([(-0.95, 0.9), (-0.45, 0.9), (-0.95, 0.2)], "#2B303B")]
+
+
+def power_button():
+    return [flat(m.Circle(1.0), "#33415A"), flat(m.Circle(0.84), "#E23B2A"), arc(0.42, m.PI / 2 + 0.6, m.TAU - 1.2, "#FFFFFF", 12), line([(0, 0.12), (0, 0.55)], "#FFFFFF", 12)]
+
+
+def data_table():
+    cells = [slab(0.72, 0.3, "#FFFFFF" if r % 2 else "#DCE8FF", (x, 0.3 - 0.36 * r), 0.02) for r in range(4) for x in (-0.8, 0, 0.8)]
+    return [slab(2.6, 2.1, "#2553D8", round_=0.08), *cells, *[slab(0.5, 0.1, "#FFFFFF", (x, 0.78), 0.03) for x in (-0.8, 0, 0.8)], *[slab(w, 0.08, "#33415A", (x, 0.3 - 0.36 * r), 0.02) for r, ws in enumerate(((0.4, 0.3, 0.5), (0.5, 0.4, 0.3), (0.3, 0.5, 0.4), (0.45, 0.35, 0.45))) for x, w in zip((-0.8, 0, 0.8), ws)]]
+
+
+def sun_rays():
+    wave = lambda y: m.VMobject().set_points_smoothly([np.array([-1.3 + 0.2 * k, y + 0.13 * (-1) ** k, 0.0]) for k in range(11)]).set_stroke("#FFB300", 9).set_fill(opacity=0)
+    return [x for y in (0.6, 0, -0.6) for x in (wave(y), poly([(0.72, y + 0.26), (1.25, y), (0.72, y - 0.26)], "#FFB300"))]
+
+
+def chat_message():
+    return [poly([(-0.9, -0.4), (-0.3, -0.4), (-0.95, -1.0)], "#2553D8"), slab(2.6, 1.6, "#2553D8", (0, 0.2), 0.25), *[slab(w, 0.16, "#FFFFFF", (-0.95 + w / 2, y), 0.06) for w, y in ((1.9, 0.55), (1.6, 0.2), (1.1, -0.15))]]
+
+
+def database():
+    drum = lambda y, c: [slab(1.7, 0.45, c, (0, y), 0.0), flat(m.Ellipse(width=1.7, height=0.4), c).move_to([0, y - 0.22, 0])]
+    lid = lambda y: flat(m.Ellipse(width=1.7, height=0.4), "#8FD3F4").move_to([0, y + 0.22, 0])
+    return [x for y in (-0.6, 0.0, 0.6) for x in (*drum(y, "#2553D8"), lid(y))]
+
+
+OWN = {"stack of coins": coins, "solar panel": solar_panel, "blood vessel": blood_vessel, "samosa": samosa} | {x.__name__.replace("_", " "): x for x in (glass, pizza, leaf, cell, road, bottle, beaker, table, shelf, blackboard, spring, pendulum, tap, weight, switch, fan, pulley, ramp, cupboard, fridge, soil, seed, calculator, virus, flask, bag, bridge, wall, lake, river, straw, ball, sugar, sack, chip, server, code, pipe, canal, laddu, coal, molecule, forest, stall, spices, stove, wire, cloth, gold,
+    fingerprint, memory_chip, network, mouse_pointer, web_link, web_page, error_message, deleted_folder, barrier_tape, unplugged_cable, binary_code, hash_code, photo, arrow, sand, farm_field, river_bank, blank_book, computer_switched_off, power_button, data_table, sun_rays, chat_message, database)}
 DARK = {"crowd": "#B9A5E0", "footprints": "#B9A5E0", "musical note": "#B9A5E0", "ant": "#A08CD0", "spider": "#A08CD0"}  # would hardly be seen on our dark backgrounds
 _kept: dict[str, m.VGroup] = {}
 

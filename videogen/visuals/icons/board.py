@@ -8,16 +8,13 @@ from manim import DOWN, LEFT, RIGHT, UP
 
 try:
     from . import kit
-    from .plan import MARKS
+    from .plan import MARKS, PEOPLE, different
 except ImportError:
     import kit
-    from plan import MARKS
+    from plan import MARKS, PEOPLE, different
 
 HEADS = {"baby", "boy", "child", "elder", "girl", "old man", "old woman"}  # these drawings are only a head
 STANDING = {"man", "woman", "person", "person walking", "person running"}
-PEOPLE = HEADS | STANDING | {
-    "artist", "astronaut", "cook", "detective", "doctor", "engineer", "factory worker", "farmer", "firefighter", "judge", "office worker", "person bowing", "person raising hand", "person saying no", "person saying yes", "person shrugging", "pilot", "police officer",
-    "programmer", "scientist", "security guard", "singer", "student", "teacher", "thief", "worker"}  # fmt: skip
 LARGE = {
     "airplane", "ambulance", "bank", "bridge", "building", "building construction", "bus", "church", "city", "court", "elephant", "factory", "ferris wheel", "ferry", "fire engine", "forest", "giraffe", "helicopter", "high-speed train", "hindu temple", "hospital", "hotel",
     "house", "house with garden", "houses", "hut", "mosque", "mountain", "palm tree", "pine tree", "post office", "rocket", "school", "ship", "shop", "snowy mountain", "stadium", "stall", "castle", "station", "tractor", "train", "tree", "truck", "volcano", "wall", "bed", "island", "cupboard", "blackboard"}  # fmt: skip
@@ -28,7 +25,7 @@ SUNS = {"sun", "sun behind cloud", "sun behind rain cloud", "sun with face", "mo
 SHIRTS = ("", "blue", "green", "red", "purple", "orange")
 TOP, FLOOR = 3.75, -1.65
 CHALK = "#F4F1E4"
-DEEP = {"cards": "#3B1745", "flow": "#0C4A44", "bars": "#14284F", "steps": "#3B1745", "board": "#BFE8D3", "screen": "#FFD75E"}  # what is behind these pictures, whatever the look of the video is
+DEEP = {"cards": "#3B1745", "flow": "#0C4A44", "bars": "#14284F", "steps": "#3B1745", "board": "#BFE8D3", "screen": "#A6DCF2"}  # what is behind these pictures, whatever the look of the video is
 BRIGHT = ("yellow", "sky", "red", "mint", "pink", "orange")
 
 
@@ -136,16 +133,16 @@ class Film:
         self.parts[key] = (look, drawing.set_z_index(layer[key if isinstance(key, str) else key[0]]), coming)
 
     def draw_story(self, p):
-        place = kit.PLACE_NAMES.get(p.get("place"), p.get("place")) if p.get("place") not in ("lake", "river") else p["place"]
+        place = p.get("place") or "field"
         things = p["things"]; standing = [t for t in things if t.get("on")]; bases = {t["thing"]: t for t in things if not t.get("on")}
         for t in standing:  # what stands on something that is not there stands on the ground
             on = next((b for name, b in bases.items() if t["on"].lower() in (name, b.get("name", "").lower()) or name in t["on"].lower()), None)
             t["under"] = on["id"] if on and on is not t else None
-        standing = [t for t in standing if t["under"]]; ground = [t for t in things if t not in standing]; floating = place == "space"
+        standing = [t for t in standing if t["under"]]; ground = [t for t in things if t not in standing]; floating = place in ("space", "moon")
         sky = [] if floating else [t for t in ground if t["thing"] in SKY and not t.get("says")]
         if len(sky) == len(ground) and len(ground) > 2: sky = sky[1:]
         ground = [t for t in ground if t not in sky]
-        self.put("place", place, kit.Place(place or "field", sun=not any(t["thing"] in SUNS for t in things)), "fade")
+        self.put("place", place, kit.Place(place, sun=not any(t["thing"] in SUNS for t in things)), "fade")
         back, soil, _ = kit.PLACES[self.parts["place"][1].kind]; ink, below = kit.ink_on(back), kit.ink_on(back if floating else soil); taken = []
         if ground: self.row(ground, standing, -6.7, 6.7, None if floating else FLOOR, ink, below, taken)
         spots = [0.0, -4.7, 4.7, -2.4, 2.4] if not ground else [-5.0, 0.0, -2.5, 2.5, 5.0, -3.8, 3.8]; high = 2.4 if not ground else 1.45
@@ -153,8 +150,9 @@ class Film:
             free = lambda x: min([abs(x - a) - w / 2 for a, w, top in taken if top > 0.8] or [9])
             x = max(spots, key=lambda s: (min(free(s), 1.4), -spots.index(s))); y = self.top - high / 2 - 0.1
             thing = several(t["thing"], t.get("many", 1), high, 2.9, t["copy"]).move_to([x, y, 0]); self.put(("thing", t["id"]), (t["thing"], t.get("many", 1)), thing, "down"); self.at[t["id"]] = thing
-            if t.get("name"): self.put(("name", t["id"]), t["name"] + ink, tag(t["name"], 32, x, thing.get_bottom()[1] - 0.32, 2.8, 0.45, ink))
-            if t.get("mark"): self.put(("mark", t["id"]), t["mark"], badge(t["mark"], x + thing.width / 2 + 0.3, y + 0.1, 0.7))
+            crowded = free(x) < 1.0  # then a sun or a cloud has to do without its name
+            if t.get("name") and not crowded: self.put(("name", t["id"]), t["name"], pill(t["name"], 32, x, thing.get_bottom()[1] - 0.34, 2.8, 0.5))
+            if t.get("mark") and not crowded: self.put(("mark", t["id"]), t["mark"], badge(t["mark"], x + thing.width / 2 + 0.3, y + 0.1, 0.7))
             taken.append((x, max(thing.width, 2.0), 9))
 
     def row(self, things, standing, left, right, floor, ink, below, taken):
@@ -186,16 +184,19 @@ class Film:
             if gaps[k] > 1: self.put(("arrow", t["id"]), k, between(x + w / 2 + 0.12, x + w / 2 + gaps[k] - 0.12, -0.2 if floor is not None else (low + top) / 2), "right")
             taken.append((x, max(w * 0.9 if summit == 9 else thing.width, 0.5), summit)); x += w / 2 + gaps[k]
 
-    def many_of(self, t):
-        """The picture for a card."""
-        return several(t["thing"], t.get("many", 1), 2.0, 2.8, t["copy"])
-
-    def items(self, things): return [(t.get("name") or t["thing"].capitalize(), self.many_of(t), t.get("note")) for t in things]
+    def items(self, things, pair=False):
+        """What the cards show. The same drawing on both sides of a comparison gets another size, or it is hardly seen."""
+        looks = (len(things) == 2 and pair and things[0]["thing"] == things[1]["thing"] and different(things)) or [(1, 1)] * len(things); made = []
+        for t, (size, clear) in zip(things, looks):
+            d = several(t["thing"], t.get("many", 1), 2.0, 2.8, t["copy"]); d.small = size
+            if clear < 1: d.set_opacity(clear)
+            made.append((t.get("name") or t["thing"].capitalize(), d, t.get("note")))
+        return made
 
     def row_of(self, p, make, coming, corner=0.45):
         full = p.get("full", p["things"])
         for t in full: t.setdefault("copy", 0)
-        parts = make(self.items(full)); look = str([(t["thing"], t.get("name"), t.get("note"), t.get("many")) for t in full])
+        parts = make(self.items(full, p["kind"] == "compare")); look = str([(t["thing"], t.get("name"), t.get("note"), t.get("many")) for t in full])
         for k, t in enumerate(p["things"]):
             self.put(("item", p["kind"], k), look, parts[k], coming); self.at[t["id"]] = parts[k]; box = parts[k][0]
             if t.get("mark"): self.put(("mark", t["id"]), t["mark"], badge(t["mark"], box.get_right()[0] - corner, min(self.top, box.get_top()[1]) - corner, 0.75))
@@ -204,17 +205,20 @@ class Film:
         if p.get("title") or p.get("remember"): return self.row_of(p, lambda x: kit.Cards(x, colors=BRIGHT), "grow")
         self.row_of(p, lambda x: kit.Cards(x, colors=BRIGHT).scale(1.06 if len(x) > 2 else 1.12).move_to([0, 0, 0]), "grow")
 
-    def draw_flow(self, p): self.row_of(p, lambda x: kit.Flow(x, colors=BRIGHT).scale_to_fit_width(13.6).move_to([0, 0, 0]), "right", 0.75)
+    def draw_flow(self, p): self.row_of(p, lambda x: kit.Flow(x, colors=BRIGHT, tall=min(4.6, self.top - self.low - 0.5)).scale_to_fit_width(13.6).move_to([0, (self.top + self.low) / 2, 0]), "right", 0.75)
 
     def draw_steps(self, p):
         p.pop("remember", None); p.pop("title", None); self.top = TOP; self.row_of(p, lambda x: kit.Steps(x, colors=BRIGHT), "rise", 0.55)
 
     def draw_compare(self, p):
-        p.pop("title", None); self.top = TOP; self.row_of(p, lambda x: kit.Split(*(x + [("",)])[:2]), "fade", 0.8)
+        p.pop("title", None); self.top = TOP; full = p.get("full", p["things"]); marks = [t.get("mark") for t in full] + [None]
+        sides = ["teal" if v == "right" else "red" if v in ("wrong", "danger", "fire") else None for v in marks[:2]]  # green and red only for good and bad
+        colours = ("blue", "yellow") if sides == [None, None] else ("teal", "blue") if sides == ["teal", "teal"] else ("red", "purple") if sides == ["red", "red"] else [v or "blue" for v in sides]
+        self.row_of(p, lambda x: kit.Split(*(x + [("",)])[:2], colors=colours), "fade", 0.8)
 
     def draw_big(self, p):
         t = p["things"][0]; colour = kit.paint(("teal", "red", "purple", "blue")[t["id"] % 4]); ink = kit.ink_on(colour); text = t.get("name") or t["thing"].capitalize()
-        ground = kit.block(colour, kit.WIDTH, kit.HEIGHT); disc = m.Circle(radius=2.0).set_fill(m.ManimColor(kit.COLOURS["yellow"]), 1).set_stroke(width=0).move_to([-3.6, 0, 0]); thing = several(t["thing"], t.get("many", 1), 2.7, 3.0, t["copy"]).move_to(disc)
+        ground = kit.block(colour, kit.WIDTH, kit.HEIGHT); thing = several(t["thing"], t.get("many", 1), 2.7, 3.0, t["copy"]); disc = m.Circle(radius=2.0).set_fill(m.ManimColor(kit.disc_for(thing, colour)), 1).set_stroke(width=0).move_to([-3.6, 0, 0]); thing.move_to(disc)
         self.put("ground", colour, ground, "fade"); self.put(("thing", t["id"]), (t["thing"], "disc"), m.VGroup(disc, thing)); self.at[t["id"]] = self.parts[("thing", t["id"])][1]
         self.put(("name", t["id"]), text + t.get("note", ""), tag(text, 72, 2.7, 0.5 if t.get("note") else 0, 7.4, 2.2, ink), "left")
         if t.get("note"): self.put(("note", t["id"]), t["note"], kit.words(t["note"], 40, ink, 7.4, 1.1, bold=False).move_to([2.7, -1.35, 0]), "left")
@@ -293,6 +297,12 @@ class Film:
         elif does == "turns": self.scene.play(m.Rotate(d, m.TAU, run_time=1.1))
         elif does == "grows": self.scene.play(d.animate(rate_func=there, run_time=0.9).scale(1.12))
         elif does == "shrinks": self.scene.play(d.animate(rate_func=there, run_time=0.9).scale(0.7))
+        elif does == "disappears":  # a shadow of it stays until the next picture
+            keys = [k for k in self.now if isinstance(k, tuple) and k[1:] == (t["id"],) and k[0] in ("thing", "name", "mark", "says")] or [k for k in self.now if self.now[k][1] is d]
+            self.scene.play(*(self.now[k][1].animate.set_opacity(0.18) for k in keys if k[0] in ("thing", "item")), *(m.FadeOut(self.now[k][1]) for k in keys if k[0] in ("name", "mark", "says")), run_time=1.0)
+            for k in keys:
+                left = self.now.pop(k)
+                if k[0] in ("thing", "item"): self.now[("gone", *k)] = left
         elif does == "goes to the next" and p["kind"] == "story":
             ids = [x["id"] for x in p["things"]]; k = ids.index(t["id"])
             if k + 1 >= len(ids) or ids[k + 1] not in self.at: return False

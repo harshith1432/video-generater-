@@ -13,11 +13,17 @@ OWN = {  # drawn by code in icons.py
     "seed": ["seeds", "bean", "grain of seed"], "calculator": ["pocket calculator"], "virus": ["viruses"], "flask": ["conical flask", "chemical flask", "erlenmeyer flask"],
     "bag": ["paper bag", "shopping bag", "carry bag"], "bridge": ["stone bridge", "arch bridge"], "ball": ["red ball", "rubber ball"], "wall": ["brick wall", "stone wall"], "lake": ["pond", "reservoir"], "river": ["stream"], "straw": ["drinking straw", "straw in a glass", "straw in water"],
     "stack of coins": ["coin stack", "pile of coins", "pile of money"], "soil": ["ground", "earth with grass", "mud"],
-    "sugar": ["sugar cube", "sugar cubes", "sugar grain", "jaggery"], "sack": ["fertilizer", "sack of grain", "sack of fertilizer", "cement"], "chip": ["cpu", "processor", "computer chip", "microchip", "gpu", "ram"],
+    "sugar": ["sugar cube", "sugar cubes", "sugar grain", "jaggery"], "sack": ["fertilizer", "sack of grain", "sack of fertilizer", "cement"], "chip": ["cpu", "processor", "computer chip", "microchip", "gpu"],
     "server": ["data center", "server rack", "web server"], "code": ["code editor", "terminal", "source code", "code window", "command line", "python code", "script window"], "pipe": ["water pipe", "drain pipe", "pipeline", "tube"],
     "canal": ["water canal", "irrigation canal"], "samosa": ["samosas"], "laddu": ["laddus", "ladoo", "ladoos"], "coal": ["charcoal", "lump of coal"], "molecule": ["molecules", "water molecule"], "forest": ["woods", "jungle", "trees together"],
     "stall": ["tea stall", "street stall", "market stall", "food stall"], "spices": ["spice", "spice box", "masala", "turmeric", "cumin"], "stove": ["gas stove", "burner"], "wire": ["copper wire", "electric wire", "cable"],
-    "cloth": ["fabric", "silk", "cloths", "textile"], "gold": ["gold bar", "gold bars"], "solar panel": ["solar panels", "solar cell"], "blood vessel": ["artery", "vein", "blood vessels"],
+    "cloth": ["fabric", "silk", "cloths", "textile"], "fingerprint": ["thumbprint", "finger print"], "memory chip": ["memory", "computer memory", "ram", "ram stick", "memory stick"], "network": ["computer network", "networks of computers"], "mouse pointer": ["cursor", "mouse cursor", "mouse click", "click"],
+    "web link": ["link", "hyperlink", "suspicious link", "url", "web address", "bad link"], "web page": ["webpage", "browser", "browser window", "website"], "error message": ["error", "error window", "crash report"],
+    "deleted folder": ["lost folder", "deleted file", "deleted files", "lost file", "folder with a cross"], "barrier tape": ["crime scene tape", "police tape", "crime scene", "cordon"], "unplugged cable": ["pulled cable", "disconnected cable", "cut cable", "pulled out cable"],
+    "binary code": ["binary", "bits", "bit", "digital data", "data", "ones and zeros"], "hash code": ["hash", "hash value", "checksum", "digital fingerprint"], "photo": ["photograph", "printed photo", "snapshot"], "arrow": ["right arrow"], "sand": ["pile of sand", "sand dune", "sand pile"],
+    "farm field": ["field", "crop field", "farmland", "farm land", "plot of land", "land"], "river bank": ["riverbank", "bank of the river", "bank of a river"], "blank book": ["empty book", "empty notebook", "blank page"], "computer switched off": ["black screen", "empty screen", "blank screen", "switched off computer", "computer off"],
+    "power button": ["restart button", "start button", "restart"], "data table": ["spreadsheet", "dataframe", "table of data", "rows and columns"], "sun rays": ["sunrays", "sun ray", "ray of light", "rays of light", "light rays", "light ray", "sunbeam", "sunbeams", "radiation", "shortwave radiation"],
+    "chat message": ["message", "text message", "chat"], "database": ["data store"], "gold": ["gold bar", "gold bars"], "solar panel": ["solar panels", "solar cell"], "blood vessel": ["artery", "vein", "blood vessels"],
 }  # fmt: skip
 NAMES |= {x: name for name, others in OWN.items() for x in (name, *others)}
 # These words usually mean something else in the description of a scene, so they are not offered. A scene can still ask for them.
@@ -25,7 +31,7 @@ OTHER_SENSE = set(
     "way path slope board load mass weight table swing coil ground box list map note notes card drop face head figure page document sheet paper file "
     "correct yes no wrong question goal air sound class team bill bolt tube print sweet drink engine vessel light signal pan plate dish net screen monitor "
     "tower office power chart graph target pin location tick cross writing letter letters peak crop grain cap king record stone nut key chain ring spark "
-    "wave waves air brush change orange cell switch star folder ruler scale scales balance check mark flag school fan link signal cash pointer arm track line wall water box boxes fly seal plus minus link document cooking crash impact blast voice court boss station barrel lift growth security protection defence fog mist stream infinity controls settings actor signals bookmark straw court bat meal degree cycle".split()
+    "wave waves air brush change orange cell switch star folder ruler scale scales balance check mark flag school fan link signal cash pointer arm track line wall water box boxes fly seal plus minus link document cooking crash impact blast voice court boss station barrel lift growth security protection defence fog mist stream infinity controls settings actor signals bookmark straw court bat meal degree cycle arrow sand field land data memory error restart click bit bits hash record photo browser radiation chat binary".split()
 )
 
 
@@ -39,9 +45,9 @@ def words_of(name: str) -> list[str]:
 
 
 def known(words: list[str]) -> str | None:
-    """The drawing for exactly these words, also in the plural."""
+    """The drawing for exactly these words, also in the plural, or in the singular."""
     text = " ".join(words)
-    forms = [text, re.sub(r"s$", "", text), re.sub(r"es$", "", text), re.sub(r"ies$", "y", text), re.sub(r"ves$", "f", text)]
+    forms = [text, re.sub(r"s$", "", text), re.sub(r"es$", "", text), re.sub(r"ies$", "y", text), re.sub(r"ves$", "f", text), text + "s"]
     return next((NAMES[x] for x in forms if x in NAMES), None)
 
 

@@ -21,9 +21,9 @@ AREAS = {  # x, y, width, height: a headline fits above them and a banner below
     "middle": (0, -0.2, 13.2, 5.0), "left": (-3.45, -0.2, 6.3, 5.0), "right": (3.45, -0.2, 6.3, 5.0), "top": (0, 1.15, 13.2, 2.3), "bottom": (0, -1.55, 13.2, 2.3),
 }  # fmt: skip
 PLACE_NAMES = {"lake": "field", "river": "field", "farm": "field", "village": "field", "garden": "field", "forest": "field", "park": "field", "road": "street", "city": "street", "school": "classroom", "kitchen": "home", "room": "home", "house": "home",
-               "hospital": "lab", "police": "office", "bank": "office", "market": "shop", "beach": "sea", "ocean": "sea", "moon": "space"}  # other words for a place
+               "hospital": "lab", "police": "office", "bank": "office", "market": "shop", "beach": "desert", "ocean": "sea", "moon": "space"}  # other words for a place
 PLACES = {  # sky or wall, ground or floor, hills or window
-    "office": ("#FFD75E", "#8A4A2C", "window"), "classroom": ("#BFE8D3", "#8A4A2C", "window"), "home": ("#FFD1DA", "#9A5B3A", "window"), "shop": ("#A6DCF2", "#7A4A34", "window"),
+    "office": ("#C6D9F7", "#8A4A2C", "window"), "classroom": ("#BFE8D3", "#8A4A2C", "window"), "home": ("#FFD1DA", "#9A5B3A", "window"), "shop": ("#A6DCF2", "#7A4A34", "window"),
     "field": ("#A6DCF2", "#3E8F57", "#8CC79A"), "street": ("#A6DCF2", "#5B6068", "#8CC79A"), "desert": ("#FFE1A0", "#D99A4E", "#EDBE72"), "sea": ("#BFE8F7", "#1E78B4", "#5FB3DC"),
     "night": ("#33123A", "#1E0B24", "#4B1F55"), "space": ("#161233", "#161233", ""), "lab": ("#E3F4F1", "#4E8F88", "window"),
 }  # fmt: skip
@@ -113,16 +113,26 @@ def picture(name, height, x=0.0, y=0.0):
     return drawing.scale(min(height / max(drawing.height, 0.01), 1.4 * height / max(drawing.width, 0.01))).move_to([x, y, 0])
 
 
-def on_colour(drawing, colour):
-    """The drawing, with a white circle behind it when it has nearly the same colour as the card."""
-    parts = [p for p in drawing.family_members_with_points() if p.get_fill_opacity() > 0.5]
+def alike(drawing, colour):
+    """How much of a drawing has nearly this colour: 0 to 1."""
+    parts = [p for p in drawing.family_members_with_points() if p.get_fill_opacity() > 0.25]
     size = sum(p.width * p.height for p in parts) or 1
     ground = np.array(m.ManimColor(colour).to_rgb())
-    alike = sum(p.width * p.height for p in parts if np.abs(np.array(p.get_fill_color().to_rgb()) - ground).sum() < 0.75) / size
-    if alike < 0.4:
+    return sum(p.width * p.height for p in parts if np.abs(np.array(p.get_fill_color().to_rgb()) - ground).sum() < 0.75) / size
+
+
+def disc_for(drawing, ground):
+    """The colour of a circle behind a drawing: one that both the drawing and the ground stand out from."""
+    free = [COLOURS[x] for x in ("yellow", "white", "sky", "dark") if np.abs(np.array(m.ManimColor(COLOURS[x]).to_rgb()) - np.array(m.ManimColor(ground).to_rgb())).sum() > 0.35]
+    return min(free, key=lambda x: round(max(0.0, alike(drawing, x) - 0.25), 1))  # the first one that is good enough
+
+
+def on_colour(drawing, colour):
+    """The drawing, with a circle behind it when it has nearly the same colour as the card."""
+    if alike(drawing, colour) < 0.4:
         return [drawing]
     r = 0.5 * max(drawing.width, drawing.height)
-    return [m.Circle(radius=r).set_fill(m.ManimColor(PAPER), 1).set_stroke(width=0).move_to(drawing), drawing.scale(0.7)]
+    return [m.Circle(radius=r).set_fill(m.ManimColor(disc_for(drawing, colour)), 1).set_stroke(width=0).move_to(drawing), drawing.scale(0.7)]
 
 
 def item(given):
@@ -239,10 +249,10 @@ class Steps(Kit):
 class Flow(Kit):
     """Two to five things that lead to each other, as one band of arrows from left to right."""
 
-    def __init__(self, items=(), where="middle", colors=None, **ignored):
+    def __init__(self, items=(), where="middle", colors=None, tall=2.6, **ignored):
         items = [item(x) for x in items][:5]
         x, y, wide, high = area(where)
-        point, h = 0.55, min(high, 2.6 if any(i[1] for i in items) else 1.5)
+        point, h = 0.55, min(max(high, tall), tall if any(i[1] for i in items) else 1.5)
         w, made = (wide - point) / max(1, len(items)), []
         for n, (text, drawing, small) in enumerate(items):
             colour, left = paint((colors or {}) and list(colors)[n % len(colors)], n), x - wide / 2 + n * w
@@ -250,7 +260,8 @@ class Flow(Kit):
             shape = m.Polygon(*[[a, y + b, 0] for a, b in corners]).set_fill(m.ManimColor(colour), 1).set_stroke(width=0)
             middle, ink, parts = left + w / 2 + point / 2 + (0.1 if n else -0.15), ink_on(colour), [shape]
             if drawing:
-                parts.append(picture(drawing, h * 0.5, middle, y + h * 0.17))
+                made_of = picture(drawing, h * 0.5, middle, y + h * 0.15)
+                parts += on_colour(made_of.scale(min(1.0, (w - point - 0.3) / made_of.width)), colour)
             said = words(text, 38, ink, w - point - 0.35, h * 0.28 if drawing else h * 0.6).move_to([middle, y - (h * 0.27 if drawing else 0), 0])
             made.append(Kit(*parts, said))
         super().__init__(*made)
@@ -293,8 +304,8 @@ class Split(Kit):
             colour = paint(colour)
             ink, parts = ink_on(colour), [block(colour, WIDTH / 2, HEIGHT, x, 0)]
             if drawing:
-                parts += [m.Circle(radius=1.35).set_fill(m.ManimColor(COLOURS["yellow"] if colour != COLOURS["yellow"] else PAPER), 1).set_stroke(width=0).move_to([x, 1.45, 0]), picture(drawing, 1.75, x, 1.45)]
-            said = words(text, 60, ink, 6.2, 1.5).move_to([x, -0.85 if drawing else 0.3, 0])
+                parts += [m.Circle(radius=1.75).set_fill(m.ManimColor(disc_for(picture(drawing, 1), colour)), 1).set_stroke(width=0).move_to([x, 1.3, 0]), picture(drawing, 2.3 * getattr(drawing, "small", 1), x, 1.3)]
+            said = words(text, 60, ink, 6.2, 1.5).move_to([x, -1.35 if drawing else 0.3, 0])
             parts.append(said)
             if small:
                 parts.append(words(small, 34, ink, 6.2, 0.9, bold=False).next_to(said, DOWN, buff=0.25))
@@ -422,6 +433,81 @@ class Speech(Kit):
         self.coming = "grow"
 
 
+def pane(colour, w, h, x, y):
+    """A flat part of the background. Things may stand before it, so it is a polygon and no box for the checker."""
+    return shape([(x - w / 2, y - h / 2), (x + w / 2, y - h / 2), (x + w / 2, y + h / 2), (x - w / 2, y + h / 2)], colour)
+
+
+def shape(points, colour):
+    return m.Polygon(*[[a, b, 0] for a, b in points]).set_fill(m.ManimColor(colour), 1).set_stroke(width=0)
+
+
+def mixed(colour, back, share=0.45):
+    """A colour that stays in the background: part of it is the colour of the wall."""
+    a, b = np.array(m.ManimColor(paint(colour)).to_rgb()), np.array(m.ManimColor(back).to_rgb())
+    return m.rgb_to_color(share * a + (1 - share) * b).to_hex()
+
+
+def furniture(asked, back):
+    """What stands at the wall of a room, in quiet colours."""
+    soft = lambda colour, share=0.45: mixed(colour, back, share); floor = -1.65
+
+    def window(x, y=1.7, w=2.6, h=2.4):
+        return [pane(soft("white", 0.8), w, h, x, y), *(pane(soft("sky", 0.7), w / 2 - 0.2, h / 2 - 0.2, x + a * (w / 4 - 0.03), y + b * (h / 4 - 0.03)) for a in (-1, 1) for b in (-1, 1))]
+
+    def shelf(x, y, w, colours, tall=0.6):
+        n = int(w / 0.5); return [pane(soft("#8A4A2C"), w, 0.14, x, y)] + [pane(soft(colours[k % len(colours)], 0.38), 0.3, tall * (0.75 + 0.25 * (k * 7 % 3) / 2), x - w / 2 + 0.3 + k * (w - 0.3) / n, y + 0.07 + tall * (0.75 + 0.25 * (k * 7 % 3) / 2) / 2) for k in range(n)]
+
+    if "class" in asked or "school" in asked:
+        return [pane(soft("#8A4A2C"), 7.4, 3.3, 0, 1.4), pane(soft("#1F6B4A", 0.42), 7.0, 2.9, 0, 1.4), pane(soft("white", 0.7), 0.9, 0.1, 2.6, -0.1), *window(-5.6, 1.7, 2.0, 2.2), *window(5.6, 1.7, 2.0, 2.2)]
+    if "kitchen" in asked:
+        tiles = [pane(soft("white", 0.5), 0.86, 0.5, -6.6 + 0.95 * i, -0.2 - 0.6 * j) for i in range(15) for j in range(2)]
+        return [*tiles, *(pane(soft("orange", 0.35), 2.0, 1.5, x, 2.9) for x in (-5.9, -3.7, 3.7, 5.9)), *(pane(soft("dark", 0.4), 0.1, 0.4, x + 0.7, 2.6) for x in (-5.9, -3.7, 3.7, 5.9)), *window(0, 2.1, 3.2, 1.9)]
+    if "shop" in asked or "market" in asked:
+        stripes = [shape([(-7.11 + 1.185 * k, 4), (-7.11 + 1.185 * (k + 1), 4), (-7.11 + 1.185 * (k + 1), 3.1), (-7.11 + 1.185 * (k + 0.5), 2.85), (-7.11 + 1.185 * k, 3.1)], soft("red" if k % 2 else "white", 0.6)) for k in range(12)]
+        return stripes + [x for y in (1.5, -0.1) for a in (-4.6, 0, 4.6) for x in shelf(a, y, 4.0, ("red", "yellow", "green", "blue", "orange"))]
+    if "bank" in asked:
+        return [pane(soft("white", 0.55), 14.3, 0.7, 0, 3.4), *(x for a in (-6, -3, 0, 3, 6) for x in (pane(soft("white", 0.5), 0.8, 4.4, a, 0.7), pane(soft("white", 0.6), 1.2, 0.3, a, 2.9), pane(soft("white", 0.6), 1.2, 0.3, a, -1.5)))]
+    if "hospital" in asked:
+        return [*window(-4.8), pane(soft("white", 0.9), 1.9, 1.9, 0, 2.1), pane(soft("red", 0.6), 0.4, 1.3, 0, 2.1), pane(soft("red", 0.6), 1.3, 0.4, 0, 2.1), *window(4.8), pane(soft("teal", 0.4), 14.3, 0.14, 0, -0.4)]
+    if "lab" in asked:
+        return [*shelf(-4.4, 1.9, 4.4, ("teal", "purple", "sky", "orange"), 0.8), *shelf(4.4, 1.9, 4.4, ("yellow", "teal", "pink", "blue"), 0.8), *window(0, 2.0, 2.8, 2.2)]
+    if "home" in asked or "house" in asked or "room" in asked:
+        curtain = [shape([(x + a * 1.9, 3.2), (x + a * 0.7, 3.2), (x + a * 1.5, 0.3), (x + a * 1.9, 0.3)], soft("red", 0.35)) for x in (-3.6,) for a in (-1, 1)]
+        return [*window(-3.6, 1.7, 3.0, 2.6), *curtain, pane(soft("#8A4A2C"), 1.9, 1.5, 3.4, 1.9), pane(soft("white", 0.7), 1.6, 1.2, 3.4, 1.9), shape([(2.7, 1.4), (3.2, 2.2), (3.6, 1.7), (3.8, 1.95), (4.1, 1.4)], soft("green", 0.5)), pane(soft("white", 0.35), 14.3, 0.16, 0, floor + 0.12)]
+    return [*window(-4.9, 1.9, 2.6, 2.2), *window(4.9, 1.9, 2.6, 2.2), *shelf(0, 2.2, 4.4, ("red", "blue", "green", "purple", "orange")), *shelf(0, 1.0, 4.4, ("purple", "green", "yellow", "blue", "red"))]  # an office
+
+
+def outside(asked, back, hills, ground):
+    """Houses, trees and buildings far away, in quiet colours."""
+    soft = lambda colour, share=0.4: mixed(colour, back, share); floor = -1.65
+
+    def tree(x, size=1.0, colour="green"):
+        crown = m.Polygon(*[[float(np.clip(x + 0.75 * size * np.cos(a), -WIDTH / 2, WIDTH / 2)), floor + 1.7 * size + 0.85 * size * np.sin(a), 0] for a in np.linspace(0, m.TAU, 24, endpoint=False)]).set_fill(m.ManimColor(soft(colour, 0.6)), 1).set_stroke(width=0)
+        return [pane(soft("#8A4A2C", 0.6), 0.22 * size, 1.2 * size, x, floor + 0.6 * size), crown]
+
+    def hut(x, size=1.0):
+        return [pane(soft("orange", 0.35), 1.9 * size, 1.1 * size, x, floor + 0.55 * size), shape([(x - 1.2 * size, floor + 1.1 * size), (x + 1.2 * size, floor + 1.1 * size), (x, floor + 2.0 * size)], soft("red", 0.5)), pane(soft("dark", 0.4), 0.4 * size, 0.7 * size, x, floor + 0.35 * size)]
+
+    if "forest" in asked:
+        return [x for a, s in ((-6.4, 1.5), (-4.7, 1.9), (-2.9, 1.6), (-1.0, 2.0), (1.0, 1.7), (2.8, 2.0), (4.7, 1.6), (6.4, 1.9)) for x in tree(a, s)]
+    if "park" in asked or "garden" in asked:
+        fence = [pane(soft("white", 0.75), 0.16, 0.8, -7 + 0.5 * k, floor + 0.4) for k in range(29)] + [pane(soft("white", 0.75), 14.3, 0.12, 0, floor + 0.5)]
+        return [*tree(-5.6, 1.5), *tree(0.4, 1.2), *tree(5.8, 1.4), *fence]
+    if "village" in asked:
+        return [*hut(-5.2, 1.2), *tree(-2.9, 1.2), *hut(0.4), *hut(5.4, 1.3), *tree(3.0, 1.1)]
+    if "farm" in asked:
+        rows = [shape([(a, -2.75), (a + 0.3, -2.75), (a * 1.25 + 0.5, -4), (a * 1.25 - 0.1, -4)], mixed("#8A4A2C", ground, 0.4)) for a in range(-5, 6)]  # below the names
+        return [*hut(5.2, 1.3), *tree(-5.8, 1.3), *rows]
+    if any(x in asked for x in ("street", "road", "city")):
+        homes = ((-6.2, 1.7, 3.0, "red"), (-4.2, 1.9, 4.4, "purple"), (-2.0, 2.0, 2.6, "orange"), (0.2, 1.8, 3.8, "blue"), (2.3, 2.0, 2.9, "teal"), (4.4, 1.8, 4.6, "red"), (6.3, 1.7, 3.2, "purple"))
+        rows = [x for a, w, h, c in homes for x in (pane(soft(c, 0.3), w, h, a, floor + h / 2), *(pane(soft("white", 0.55), 0.32, 0.42, a + b * 0.48, floor + 0.7 + 0.8 * k) for k in range(int((h - 0.6) / 0.8)) for b in (-1, 0, 1)))]
+        return rows + [pane("#E9E4D4", 1.1, 0.12, -6 + 2.4 * k, -3.1) for k in range(6)]
+    if "beach" in asked:
+        return [pane(mixed("#3F9FEA", back, 0.8), 14.3, 0.8, 0, floor + 0.4), *(pane("#D5F1FF", 1.1, 0.08, x, floor + y) for x, y in ((-5, 0.5), (-1, 0.3), (2.6, 0.55), (5.6, 0.25)))]
+    return []
+
+
 class Place(Kit):
     """Where the scene happens, over the whole picture: office, classroom, home, shop, lab, field, street, desert, sea, night, space.
 
@@ -435,8 +521,7 @@ class Place(Kit):
         self.floor = -1.65
         parts = [block(back, WIDTH, HEIGHT)]
         if more == "window":
-            pane = lambda colour, w, h, x, y: m.Polygon([x - w / 2, y - h / 2, 0], [x + w / 2, y - h / 2, 0], [x + w / 2, y + h / 2, 0], [x - w / 2, y + h / 2, 0]).set_fill(m.ManimColor(colour), 1).set_stroke(width=0)  # things may stand before a window, so it is no box for the checker
-            parts += [pane(PAPER, 3.6, 3.4, 4.6, 1.5), *(pane("#A6DCF2", 1.6, 1.5, 4.6 + a * 0.87, 1.5 + b * 0.82) for a in (-1, 1) for b in (-1, 1))]
+            parts += furniture(asked, back)
         elif more:
             for x, w, h in ((-4.2, 9.5, 3.0), (3.6, 10.5, 2.2)):
                 parts.append(m.Polygon(*[[float(np.clip(x + w / 2 * np.cos(a), -WIDTH / 2, WIDTH / 2)), self.floor + h / 2 * np.sin(a), 0] for a in np.linspace(0, np.pi, 60)]).set_fill(m.ManimColor(more), 1).set_stroke(width=0))
@@ -448,6 +533,8 @@ class Place(Kit):
             parts.append(block(ground, WIDTH, self.floor + 4, 0, (self.floor - 4) / 2))
             if sun and more != "window":
                 parts.append(m.Circle(radius=0.65).set_fill(m.ManimColor("#FFE9A8" if self.kind == "night" else "#FFD23F"), 1).set_stroke(width=0).move_to([5.4, 2.6, 0]))
+            if more != "window":
+                parts += outside(asked, back, more, ground)
         if any(x in asked for x in ("lake", "river", "pond")):  # water on the right half of the ground
             parts += [m.Ellipse(width=6.6, height=1.05).set_fill(m.ManimColor("#3F9FEA"), 1).set_stroke(width=0).move_to([3.0, self.floor - 1.55, 0])]
             parts += [m.Line([x, y, 0], [x + 0.9, y, 0]).set_stroke(m.ManimColor("#D5F1FF"), 5) for x, y in ((1.2, self.floor - 1.45), (3.4, self.floor - 1.75), (4.3, self.floor - 1.35))]
