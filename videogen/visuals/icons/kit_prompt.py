@@ -66,5 +66,5 @@ def request(scene, title=""):
     if place := PLACE.search(plan[0]): rows.append(f"The place: {place[1].strip()}")
     if things := list(dict.fromkeys(x for p in plan for x in planned(p))): rows.append(f"The script asks for: {', '.join(things[:10])}")
     words = for_the_screen(scene.get("on_screen", {}).get("en", []))
-    if words: rows.append(f"Words for the screen: {'; '.join(map(str, words))}")
+    if words: rows.append(f"Words that may be labels: {'; '.join(map(str, words))}")
     return "\n".join(rows)

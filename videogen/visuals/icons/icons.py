@@ -473,8 +473,88 @@ def database():
     return [x for y in (-0.6, 0.0, 0.6) for x in (*drum(y, "#2553D8"), lid(y))]
 
 
+def locked_file():
+    return [poly([(-0.95, -1.15), (-0.95, 1.15), (0.4, 1.15), (0.95, 0.6), (0.95, -1.15)], "#FFFFFF"), poly([(0.4, 1.15), (0.4, 0.6), (0.95, 0.6)], "#B8C4D2"), *[slab(w, 0.12, "#B8C4D2", (-0.65 + w / 2, y), 0.04) for w, y in ((0.8, 0.75), (1.2, 0.45))],
+            arc(0.32, 0, m.PI, "#33415A", 13, (0, -0.2)), slab(1.05, 0.8, "#E23B2A", (0, -0.6), 0.1), *dots([(0, -0.52)], 0.12, "#FFFFFF"), slab(0.1, 0.28, "#FFFFFF", (0, -0.68), 0.02)]
+
+
+def hard_disk():
+    return [slab(1.9, 2.5, "#33415A", round_=0.15), slab(1.65, 2.25, "#A9B8CA", (0, 0), 0.1), flat(m.Circle(0.75), "#EEF3F8").move_to([0, 0.3, 0]), flat(m.Circle(0.22), "#33415A").move_to([0, 0.3, 0]), line([(0.6, -0.8), (0.2, 0.05)], "#2553D8", 11), *dots([(0.6, -0.8)], 0.15, "#2553D8"), *dots([(-0.6, -0.9)], 0.09, "#2E9E5B")]
+
+
+def network_cable():
+    end = lambda k: [slab(0.55, 0.5, "#A6DCF2", (1.15 * k, 0.45 * k), 0.05), slab(0.3, 0.3, "#33415A", (0.78 * k, 0.45 * k), 0.03), *[slab(0.12, 0.04, "#D99A2B", (1.33 * k, 0.45 * k + y), 0.0) for y in (-0.15, -0.05, 0.05, 0.15)]]
+    return [m.CubicBezier(np.array([-0.7, -0.45, 0]), np.array([0.7, -0.75, 0]), np.array([-0.7, 0.75, 0]), np.array([0.7, 0.45, 0])).set_stroke("#2553D8", 13).set_fill(opacity=0), *end(-1), *end(1)]
+
+
+def medal_of(light, dark, count):
+    ribbon = [poly([(-0.75, 1.2), (-0.3, 1.2), (0.2, 0.2), (-0.2, 0.2)], "#2553D8"), poly([(0.75, 1.2), (0.3, 1.2), (-0.2, 0.2), (0.2, 0.2)], "#E23B2A")]
+    return [*ribbon, flat(m.Circle(0.82), dark).move_to([0, -0.4, 0]), flat(m.Circle(0.66), light).move_to([0, -0.4, 0]), *[slab(0.13, 0.6, dark, ((k - (count - 1) / 2) * 0.24, -0.4), 0.02) for k in range(count)]]
+
+
+def gold_medal(): return medal_of("#FFD54A", "#D9971E", 1)
+
+
+def silver_medal(): return medal_of("#E6ECF3", "#8793A3", 2)
+
+
+def bronze_medal(): return medal_of("#E0A070", "#94552B", 3)
+
+
+def silver_coin():
+    return [flat(m.Circle(1.1), "#8793A3"), flat(m.Circle(0.92), "#E6ECF3"), slab(0.62, 0.62, "#A9B8CA", round_=0.02), slab(0.24, 0.24, "#E6ECF3", round_=0.01)]
+
+
+def tile(x, colour): return slab(0.86, 1.0, colour, (x, 0), 0.1)
+
+
+def letters():
+    a = [line([(-1.22, -0.3), (-0.98, 0.32), (-0.74, -0.3)], "#FFFFFF", 9), line([(-1.12, -0.1), (-0.84, -0.1)], "#FFFFFF", 7)]
+    b = [line([(-0.16, -0.3), (-0.16, 0.32)], "#FFFFFF", 9), arc(0.15, -m.PI / 2, m.PI, "#FFFFFF", 9, (-0.02, 0.17)), arc(0.16, -m.PI / 2, m.PI, "#FFFFFF", 9, (-0.0, -0.14)), *[line([(-0.16, y), (0.0, y)], "#FFFFFF", 9) for y in (0.32, 0.02, -0.3)]]
+    return [tile(-0.98, "#2553D8"), tile(0, "#E23B2A"), tile(0.98, "#2E9E5B"), *a, *b, arc(0.3, 0.8, m.TAU - 1.6, "#FFFFFF", 9, (1.0, 0.01))]
+
+
+def numbers():
+    two = [arc(0.19, -0.5, m.PI + 0.5, "#FFFFFF", 9, (0, 0.13)), line([(0.167, 0.04), (-0.2, -0.3), (0.22, -0.3)], "#FFFFFF", 9)]
+    three = [arc(0.16, -m.PI / 2, m.PI + 0.6, "#FFFFFF", 9, (0.98, 0.16)), arc(0.16, -m.PI / 2 - 0.6, m.PI + 0.6, "#FFFFFF", 9, (0.98, -0.15))]
+    return [tile(-0.98, "#2553D8"), tile(0, "#E23B2A"), tile(0.98, "#2E9E5B"), line([(-1.12, 0.18), (-0.96, 0.32), (-0.96, -0.32)], "#FFFFFF", 9), *two, *three]
+
+
+def cycle():
+    out = []
+    for k, colour in enumerate(("#2553D8", "#2E9E5B", "#F48A1D")):
+        turn = k * m.TAU / 3; tip = poly([(0.0, 0.34), (0.42, 0.0), (0.0, -0.34)], colour).rotate(turn - 0.1 - m.PI / 2 + 0.15, about_point=ORIGIN).shift(0.95 * np.array([np.cos(turn), np.sin(turn), 0]))
+        out += [arc(0.95, turn + 0.15, m.TAU / 3 - 0.65, colour, 20), tip]
+    return out
+
+
+def spiral():
+    curve = lambda width, colour: m.VMobject().set_points_smoothly([np.array([(0.08 + 0.085 * k) * np.cos(0.7 * k), 0.8 * (0.08 + 0.085 * k) * np.sin(0.7 * k), 0.0]) for k in range(15)]).set_stroke(colour, width).set_fill(opacity=0)
+    return [curve(22, "#2553D8"), curve(10, "#5BC8F5")]
+
+
+def steam():
+    wave = lambda x, h: m.VMobject().set_points_smoothly([np.array([x + 0.16 * (-1) ** k, -h + h * 0.4 * k, 0.0]) for k in range(6)]).set_stroke("#B8C9DB", 19).set_fill(opacity=0)
+    return [wave(-0.7, 0.8), wave(0, 1.05), wave(0.7, 0.8)]
+
+
+def pot_lid():
+    return [flat(m.Circle(0.2), "#33415A").move_to([0, 0.62, 0]), flat(m.Sector(radius=1.25, start_angle=0, angle=m.PI), "#8FA0B8").stretch(0.5, 1, about_point=ORIGIN).shift(DOWN * 0.15), slab(2.8, 0.2, "#5C6B80", (0, -0.2), 0.06), poly([(-0.85, 0.1), (-0.6, 0.27), (-0.45, 0.27), (-0.7, 0.05)], "#D5DEE8")]
+
+
+def podium():
+    bar = lambda x, h, c, n: [slab(0.9, h, c, (x, -1.0 + h / 2), 0.02), *[slab(0.1, 0.34, "#FFFFFF", (x + (k - (n - 1) / 2) * 0.2, -1.0 + h - 0.32), 0.01) for k in range(n)]]
+    return [*bar(-0.92, 1.2, "#8793A3", 2), *bar(0.92, 0.85, "#B4703C", 3), *bar(0, 1.7, "#F5B82E", 1)]
+
+
+def eye_wash_station():
+    jet = lambda k: arc(0.42, 0 if k < 0 else m.PI, m.PI * 0.8 * -k * -1 if k < 0 else -m.PI * 0.8, "#5BC8F5", 9, (0.45 * k + 0.0, 0.35))
+    return [slab(0.24, 1.3, "#5C6B80", (0, -0.75), 0.02), slab(0.95, 0.14, "#33415A", (0, -1.35), 0.04), flat(m.Sector(radius=1.05, start_angle=m.PI, angle=m.PI), "#2E9E5B").stretch(0.55, 1, about_point=ORIGIN).shift(UP * 0.25), slab(2.2, 0.16, "#1F7A45", (0, 0.27), 0.05), jet(-1), jet(1), flat(m.Ellipse(width=0.9, height=0.5), "#FFFFFF").move_to([0, 1.15, 0]).set_stroke("#33415A", 5), *dots([(0, 1.15)], 0.17, "#2553D8")]
+
+
 OWN = {"stack of coins": coins, "solar panel": solar_panel, "blood vessel": blood_vessel, "samosa": samosa} | {x.__name__.replace("_", " "): x for x in (glass, pizza, leaf, cell, road, bottle, beaker, table, shelf, blackboard, spring, pendulum, tap, weight, switch, fan, pulley, ramp, cupboard, fridge, soil, seed, calculator, virus, flask, bag, bridge, wall, lake, river, straw, ball, sugar, sack, chip, server, code, pipe, canal, laddu, coal, molecule, forest, stall, spices, stove, wire, cloth, gold,
-    fingerprint, memory_chip, network, mouse_pointer, web_link, web_page, error_message, deleted_folder, barrier_tape, unplugged_cable, binary_code, hash_code, photo, arrow, sand, farm_field, river_bank, blank_book, computer_switched_off, power_button, data_table, sun_rays, chat_message, database)}
+    fingerprint, memory_chip, network, mouse_pointer, web_link, web_page, error_message, deleted_folder, barrier_tape, unplugged_cable, binary_code, hash_code, photo, arrow, sand, farm_field, river_bank, blank_book, computer_switched_off, power_button, data_table, sun_rays, chat_message, database,
+    locked_file, hard_disk, network_cable, gold_medal, silver_medal, bronze_medal, silver_coin, letters, numbers, cycle, spiral, steam, pot_lid, podium, eye_wash_station)}
 DARK = {"crowd": "#B9A5E0", "footprints": "#B9A5E0", "musical note": "#B9A5E0", "ant": "#A08CD0", "spider": "#A08CD0"}  # would hardly be seen on our dark backgrounds
 _kept: dict[str, m.VGroup] = {}
 

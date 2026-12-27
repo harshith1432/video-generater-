@@ -48,7 +48,7 @@ def test_the_request_cuts_the_words_into_parts():
         "\n1 (start): A farmer looks at the wide river.\n2 (start): He waits there for the first rain.\n3 (beat 1): The sun"
         in asked
     )
-    assert asked.endswith("Words for the screen: River")  # a label that only describes a drawing is left out
+    assert asked.endswith("Words that may be labels: River")  # a label that only describes a drawing is left out
 
 
 def test_the_request_takes_things_and_the_place_from_the_plan_but_no_boxes():
@@ -135,6 +135,38 @@ def test_a_label_finds_the_drawing_it_names():
         }
     ]
     assert [t["thing"] for t in plan.read(plan.compact(given))[0]["things"]] == ["fingerprint", "farmer", "dog"]
+
+
+def test_a_word_with_two_meanings_gets_the_right_drawing():
+    from videogen.visuals.icons import plan
+
+    def drawn(sees, **thing):
+        return plan.read(plan.compact([{"part": 1, "sees": sees, "kind": "story", "things": [thing]}]))[0]["things"][0]
+
+    assert drawn("A student clicks a link", thing="mouse")["thing"] == "mouse pointer"
+    assert drawn("A mouse runs through the kitchen", thing="mouse")["thing"] == "mouse"
+    assert drawn("A hand pulls the network cable out of the computer", thing="cable")["thing"] == "unplugged cable"
+    assert drawn("The files of the school", thing="file", mark="locked") == {"thing": "locked file"}
+    assert drawn("Nothing is left", thing="folder", note="gone forever")["thing"] == "deleted folder"
+    assert plan.picture_name("eye wash station") == "eye wash station"
+    assert plan.picture_name("space station") is None
+
+
+def test_a_screen_belongs_to_a_lesson_about_computers():
+    from videogen.visuals.icons import plan
+
+    history, python = (
+        f"Plan it.\nThe teacher says:\n1 (start): {x}" for x in ("The Ming empire fell.", "Python reads the file.")
+    )
+    given = [{"part": 1, "sees": "A crown", "kind": "screen", "lines": ["Ming"], "things": [{"thing": "crown"}]}]
+    assert "does not speak of a computer" in plan.problems(given, history)[0] and not plan.problems(given, python)
+    assert plan.mended(given, history)[0]["kind"] == "story" and plan.mended(given, python)[0]["kind"] == "screen"
+    kinds = [
+        k
+        for form in plan.schema(1, history)["properties"]["pictures"]["items"]["anyOf"]
+        for k in form["properties"]["kind"]["enum"]
+    ]
+    assert "screen" not in kinds and "board" in kinds
 
 
 def test_both_sides_of_a_comparison_must_differ():

@@ -9,9 +9,9 @@ import pprint
 import re
 
 try:
-    from .names import COLOUR_WORDS, NAMES, known, words_of
+    from .names import COLOUR_WORDS, NAMES, known, mentioned, words_of
 except ImportError:
-    from names import COLOUR_WORDS, NAMES, known, words_of
+    from names import COLOUR_WORDS, NAMES, known, mentioned, words_of
 
 PLACES = ["office", "classroom", "home", "shop", "lab", "field", "farm", "village", "garden", "forest", "park", "lake", "river", "street", "city", "desert", "sea", "beach", "night", "space", "hospital", "bank", "market", "kitchen"]
 KINDS = ["story", "cards", "flow", "steps", "compare", "bars", "screen", "board", "big", "same"]
@@ -21,9 +21,12 @@ MOST = {"story": 5, "cards": 6, "flow": 5, "steps": 5, "compare": 2, "bars": 5, 
 PEOPLE = {
     "baby", "boy", "child", "elder", "girl", "old man", "old woman", "man", "woman", "person", "person walking", "person running", "artist", "astronaut", "cook", "detective", "doctor", "engineer", "factory worker", "farmer", "firefighter", "judge", "office worker",
     "person bowing", "person raising hand", "person saying no", "person saying yes", "person shrugging", "pilot", "police officer", "programmer", "scientist", "security guard", "singer", "student", "teacher", "thief", "worker"}  # fmt: skip
-EXACT = {"fingerprint", "memory chip", "network", "web link", "error message", "deleted folder", "barrier tape", "unplugged cable", "hash code", "photo", "river bank", "blank book", "data table", "sun rays", "chat message", "database"}  # a label with one of these names gets this drawing
+EXACT = {"fingerprint", "memory chip", "network", "web link", "error message", "deleted folder", "barrier tape", "unplugged cable", "hash code", "photo", "river bank", "blank book", "data table", "sun rays", "chat message", "database", "locked file", "hard disk", "network cable", "eye wash station"}  # a label with one of these names gets this drawing
 SCREENS = {"computer", "laptop", "code", "computer switched off"}  # the screen itself
 ROOM = {"school": "classroom", "class": "classroom", "kitchen": "kitchen", "cook": "kitchen", "shopkeeper": "shop", "customer": "shop", "house": "village", "farmer": "farm", "road": "street", "car": "street", "computer": "office", "scientist": "lab", "doctor": "hospital", "ship": "sea", "planet": "space", "star": "space", "tree": "park"}
+VAGUE = {"station", "case", "chip", "cell", "mouse", "seal", "bat", "bar", "block", "branch", "trunk", "crane", "drive", "disk", "board", "scale", "ring", "spring"}  # an eye wash station is no railway station
+COMPUTER = re.compile(r"\b(computers?|laptops?|coding|coder|programs?|programmers?|programming|python|pandas|software|apps?|websites?|web|internet|online|e-?mails?|passwords?|digital|files?|cyber\w*|hack\w*|malware|ransomware|algorithms?|scripts?|terminal|keyboard|phones?|logs?|hash\w*|servers?|databases?|variables?|typed|\w+Error|DataFrame|screens? (shows?|says))\b|\w\(\)|\w{2,}_\w{2,}", re.I)  # only then a computer screen is the thing itself
+CLICK = re.compile(r"\b(click\w*|computers?|laptops?|screens?|cursor|links?|website|email|digital)\b", re.I); PULL = re.compile(r"\b(pull\w*|unplug\w*|disconnect\w*|cuts?|cutting|isolat\w*)\b", re.I); OFF = re.compile(r"\b(turn\w* off|switch\w* off|shut\w* down|goes (dark|black|off)|(dark|black) screen)\b", re.I)
 PART = re.compile(r"^(\d+) \((start|beat \d+)\): (.*)$", re.M)
 SPEED = 14.0  # letters that a voice speaks in a second
 
@@ -47,9 +50,20 @@ LINES = {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength
 FORMS = [_form(["story"], 1, 5, place={"type": "string", "enum": PLACES}), _form(["screen", "board"], 0, 1, lines=LINES), _form(["compare"], 2, 2), _form(["cards", "flow", "steps"], 1, 5), _form(["bars"], 1, 5, "amount"), _form(["big"], 1, 1), _form(["same"], 0, 0)]
 
 
-def schema(count):
+def digital(request):
+    """Is the scene about computers? Elsewhere a screen would only show words, where the thing itself should be seen."""
+    return bool(COMPUTER.search(re.sub(r"^(The script asks for|The place):.*$", "", request, flags=re.M)))
+
+
+def screens(count):
+    """How many pictures of a scene may be screens or blackboards."""
+    return max(1, -(-count // 3))
+
+
+def schema(count, request=""):
     """For a server that can hold a model to a form. count: the number of parts."""
-    return {"type": "object", "required": ["pictures"], "additionalProperties": False, "properties": {"pictures": {"type": "array", "items": {"anyOf": FORMS}, "minItems": count, "maxItems": count}},
+    forms = [_form(["board"], 0, 1, lines=LINES) if f["properties"]["kind"]["enum"][0] == "screen" and request and not digital(request) else f for f in FORMS]
+    return {"type": "object", "required": ["pictures"], "additionalProperties": False, "properties": {"pictures": {"type": "array", "items": {"anyOf": forms}, "minItems": count, "maxItems": count}},
             "$defs": {"thing": THING, "amount": THING | {"required": ["thing", "value"]}}}
 
 
@@ -66,8 +80,23 @@ def picture_name(asked):
     plain = [w for w in words if w not in COLOUR_WORDS] or words
     if "of" in plain: plain = plain[: plain.index("of")]  # a cup of tea is a cup
     for i in range(len(plain)):  # the last words say what it is: young farmer, metal door
+        if i and i == len(plain) - 1 and plain[i].rstrip("s") in VAGUE: return None
         if found := known(plain[i:]): return found
     return None
+
+
+def _meant(t, sees, things):
+    """The same word can mean two things, and a thing can be switched off, locked or gone: then another drawing shows it."""
+    drawn = picture_name(t["thing"]); called = f"{t.get('name', '')} {t.get('note', '')}"; near = f"{sees} {called} {' '.join(str(x) for x in things)}"
+    if drawn in ("web link", "web page") and re.search(r"\b(attack|threat|malware|virus)", called, re.I): return {"thing": "virus"}
+    if drawn == "mouse" and CLICK.search(near): return {"thing": "mouse pointer"}
+    if drawn in ("wire", "network cable") and PULL.search(near) and CLICK.search(near + " computer" * ("network" in near.lower())): return {"thing": "unplugged cable"}
+    if drawn == "wire" and re.search(r"\bnetwork|internet\b", near, re.I): return {"thing": "network cable"}
+    if drawn in ("computer", "laptop") and OFF.search(f"{sees} {called}"): return {"thing": "computer switched off", "does": None}
+    if drawn in ("folder", "file cabinet") and LESS.search(called): return {"thing": "deleted folder"}
+    if drawn == "paper" and (t.get("mark") == "locked" or re.search(r"\b(locked|encrypted)\b", called, re.I)): return {"thing": "locked file", "mark": None}
+    if drawn in ("memory chip", "paper", "binary code", "code", "footprints", "footprint", "photo", "database", "data table") and re.search(r"\b(wiped|lost|gone|erased|deleted|destroyed)\b", called, re.I): return {"does": "disappears"}
+    return {}
 
 
 def _word(x, most): return " ".join(str(x if x is not None else "").split())[:most].strip()
@@ -93,11 +122,11 @@ def read(text):
             if t.get("does") in DOES: new["does"] = t["does"]
             named = known([w for w in words_of(new.get("name", "")) if w not in ("the", "a", "an")]) if new.get("name", "").lower() != "data" else None; drawn = picture_name(new["thing"])
             if named and named != drawn and (named in EXACT or (named in PEOPLE and drawn in PEOPLE)): new["thing"] = named  # "man", named Farmer: there is a farmer
-            p["things"].append(new)
+            meant = _meant(new, p["sees"], [v.get("thing", "") if isinstance(v, dict) else v for v in x.get("things") or []]); p["things"].append({k: v for k, v in (new | meant).items() if v is not None})
         lines = [str(v).rstrip()[:46] for v in x.get("lines") or [] if str(v).strip()][:5]
         if kind in ("screen", "board"):
             shown = [t for t in p["things"] if picture_name(t["thing"]) in SCREENS] if kind == "screen" else []  # the screen is drawn anyway: what they are called stands on it
-            if not lines: 
+            if not lines:
                 typed = [t for t in shown if picture_name(t["thing"]) == "code" and t.get("name")] or shown; lines = [v[:46] for t in typed for v in (t.get("name"), t.get("note")) if v][:4]
             if lines: p["lines"] = lines
             p["things"] = [t for t in p["things"] if t not in shown]
@@ -126,6 +155,9 @@ def problems(pictures, request):
     wanted = [n for n, _, _ in parts(request)]; bad = []
     if [p["part"] for p in pictures] != wanted: bad.append(f"There must be exactly one picture for each part, {wanted[0]} to {wanted[-1]}, in this order.")
     if pictures[0]["kind"] == "same": bad.append("Part 1 can't be the same as an earlier picture.")
+    shown = [p["part"] for p in pictures if p["kind"] in ("screen", "board")]; flat = [p["part"] for p in pictures if p["kind"] == "screen"]
+    if flat and not digital(request): bad.append(f"Part {', '.join(map(str, flat))}: the teacher does not speak of a computer, so a screen with words shows nothing. Show the thing itself, in a story.")
+    elif len(shown) > screens(len(pictures)): bad.append(f"Parts {', '.join(map(str, shown))} are screens or boards. At most {screens(len(pictures))} of them may be one. In the others show the people and things that the teacher speaks of.")
     for p in pictures:
         at = f"Part {p['part']}: "
         for t in p["things"]:
@@ -169,11 +201,15 @@ def _grows(pictures, p):
 
 def mended(pictures, request):
     """A plan that can always be drawn: what has no drawing is left out, and what does not fit its kind gets another kind."""
-    given = {p["part"]: p for p in reversed(pictures)}; out = []; place = "office"
+    given = {p["part"]: p for p in reversed(pictures)}; out = []; place = "office"; computers = digital(request)
     for n, _, said in parts(request):
+        locked = re.search(r"\b(locked|locks|encrypt\w*)\b", said, re.I)
         p = dict(given.get(n) or {"part": n, "sees": "", "kind": "same", "things": []}); p["things"] = [dict(t, thing=name) for t in p["things"] if (name := picture_name(t["thing"]))][: MOST.get(p["kind"], 6)]
+        if locked: p["things"] = [{k: v for k, v in t.items() if k != "does"} | {"thing": "locked file"} if t["thing"] == "paper" and t.get("does") == "disappears" else t for t in p["things"]]  # it is still there
+        if not p["things"] and p["kind"] not in ("screen", "board", "same"): p |= {"kind": "story", "things": [{"thing": x} for x in mentioned(f"{p['sees']}. {said}", 3)]}  # what the sentence names, sooner than the last picture again
         count = len(p["things"])
         if p["kind"] in ("screen", "board") and not p.get("lines"): p["kind"] = "story"
+        if p["kind"] == "screen" and not computers and count: p["kind"] = "story"
         if p["kind"] == "bars" and any("value" not in t for t in p["things"]): p["kind"] = "cards"
         if p["kind"] in ("cards", "flow", "steps", "bars", "compare") and count == 1 and not _grows(pictures, given[n]): p["kind"] = "story"
         if p["kind"] not in ("screen", "board", "same") and not count: p["kind"] = "same"

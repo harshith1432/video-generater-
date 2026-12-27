@@ -299,8 +299,12 @@ class Film:
         elif does == "shrinks": self.scene.play(d.animate(rate_func=there, run_time=0.9).scale(0.7))
         elif does == "disappears":  # a shadow of it stays until the next picture
             keys = [k for k in self.now if isinstance(k, tuple) and k[1:] == (t["id"],) and k[0] in ("thing", "name", "mark", "says")] or [k for k in self.now if self.now[k][1] is d]
-            self.scene.play(*(self.now[k][1].animate.set_opacity(0.18) for k in keys if k[0] in ("thing", "item")), *(m.FadeOut(self.now[k][1]) for k in keys if k[0] in ("name", "mark", "says")), run_time=1.0)
+            pale = d.copy()
+            for x in pale.get_family():
+                if len(x.points): x.set_fill(opacity=x.get_fill_opacity() * 0.38, family=False).set_stroke(opacity=x.get_stroke_opacity() * 0.38, family=False)
+            self.scene.play(m.Transform(d, pale), *(m.FadeOut(self.now[k][1]) for k in keys if k[0] in ("mark", "says")), run_time=1.0)
             for k in keys:
+                if k[0] == "name": continue  # what is gone keeps its name
                 left = self.now.pop(k)
                 if k[0] in ("thing", "item"): self.now[("gone", *k)] = left
         elif does == "goes to the next" and p["kind"] == "story":
