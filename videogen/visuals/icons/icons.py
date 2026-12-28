@@ -552,9 +552,47 @@ def eye_wash_station():
     return [slab(0.24, 1.3, "#5C6B80", (0, -0.75), 0.02), slab(0.95, 0.14, "#33415A", (0, -1.35), 0.04), flat(m.Sector(radius=1.05, start_angle=m.PI, angle=m.PI), "#2E9E5B").stretch(0.55, 1, about_point=ORIGIN).shift(UP * 0.25), slab(2.2, 0.16, "#1F7A45", (0, 0.27), 0.05), jet(-1), jet(1), flat(m.Ellipse(width=0.9, height=0.5), "#FFFFFF").move_to([0, 1.15, 0]).set_stroke("#33415A", 5), *dots([(0, 1.15)], 0.17, "#2553D8")]
 
 
+def pointed(angle):
+    """The same arrow, the other way."""
+    return [x.rotate(angle, about_point=ORIGIN) for x in arrow()]
+
+
+def left_arrow(): return pointed(m.PI)
+
+
+def up_arrow(): return pointed(m.PI / 2)
+
+
+def down_arrow(): return pointed(-m.PI / 2)
+
+
+def diagonal_arrow(): return pointed(m.PI / 5)
+
+
+def times_sign(): return [slab(2.3, 0.5, "#E23B2A", round_=0.1).rotate(a) for a in (m.PI / 4, -m.PI / 4)]
+
+
+def equals_sign(): return [slab(2.0, 0.48, "#2553D8", (0, y), 0.1) for y in (-0.42, 0.42)]
+
+
+def stool():
+    leg = lambda x: poly([(0.55 * x - 0.09, 0.6), (0.55 * x + 0.09, 0.6), (0.85 * x + 0.09, -1), (0.85 * x - 0.09, -1)], "#8A5526")
+    return [leg(-1), leg(1), slab(1.35, 0.14, "#A96B33", (0, -0.35), 0.02), slab(1.7, 0.3, "#C98645", (0, 0.7), 0.1)]
+
+
+def watering_can():
+    drops = [flat(m.Ellipse(width=0.13, height=0.24), "#3F9FEA").move_to([x, y, 0]) for x, y in ((-1.62, 0.1), (-1.42, -0.2), (-1.78, -0.35))]
+    return [arc(0.62, -m.PI / 2, m.PI, "#1F7A45", 14, (0.62, 0.0)), poly([(-0.5, -0.45), (-0.5, -0.05), (-1.4, 0.72), (-1.58, 0.52)], "#1F7A45"), poly([(-1.78, 0.5), (-1.3, 0.92), (-1.22, 0.78), (-1.66, 0.36)], "#8FA0B8"), poly([(-0.6, 0.6), (0.6, 0.6), (0.72, -0.9), (-0.72, -0.9)], "#2E9E5B"), slab(1.36, 0.18, "#1F7A45", (0, 0.6), 0.05), *drops]
+
+
+def pipette():
+    parts = [flat(m.Ellipse(width=0.62, height=0.85), "#E23B2A").move_to([0, 0.95, 0]), slab(0.66, 0.18, "#33415A", (0, 0.5), 0.05), slab(0.36, 1.0, "#C9E9FF", (0, -0.05), 0.03), slab(0.36, 0.55, "#F5B82E", (0, -0.28), 0.03), poly([(-0.18, -0.5), (0.18, -0.5), (0.05, -1.0), (-0.05, -1.0)], "#F5B82E"), flat(m.Ellipse(width=0.2, height=0.32), "#F5B82E").move_to([0, -1.28, 0])]
+    return parts
+
+
 OWN = {"stack of coins": coins, "solar panel": solar_panel, "blood vessel": blood_vessel, "samosa": samosa} | {x.__name__.replace("_", " "): x for x in (glass, pizza, leaf, cell, road, bottle, beaker, table, shelf, blackboard, spring, pendulum, tap, weight, switch, fan, pulley, ramp, cupboard, fridge, soil, seed, calculator, virus, flask, bag, bridge, wall, lake, river, straw, ball, sugar, sack, chip, server, code, pipe, canal, laddu, coal, molecule, forest, stall, spices, stove, wire, cloth, gold,
     fingerprint, memory_chip, network, mouse_pointer, web_link, web_page, error_message, deleted_folder, barrier_tape, unplugged_cable, binary_code, hash_code, photo, arrow, sand, farm_field, river_bank, blank_book, computer_switched_off, power_button, data_table, sun_rays, chat_message, database,
-    locked_file, hard_disk, network_cable, gold_medal, silver_medal, bronze_medal, silver_coin, letters, numbers, cycle, spiral, steam, pot_lid, podium, eye_wash_station)}
+    locked_file, hard_disk, network_cable, gold_medal, silver_medal, bronze_medal, silver_coin, letters, numbers, cycle, spiral, steam, pot_lid, podium, eye_wash_station, left_arrow, up_arrow, down_arrow, diagonal_arrow, times_sign, equals_sign, stool, watering_can, pipette)}
 DARK = {"crowd": "#B9A5E0", "footprints": "#B9A5E0", "musical note": "#B9A5E0", "ant": "#A08CD0", "spider": "#A08CD0"}  # would hardly be seen on our dark backgrounds
 _kept: dict[str, m.VGroup] = {}
 

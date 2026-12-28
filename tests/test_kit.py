@@ -1,5 +1,7 @@
 """The large flat shapes that the video model can use from version 3 on."""
 
+import json
+
 import pytest
 
 from videogen import made
@@ -167,6 +169,19 @@ def test_a_screen_belongs_to_a_lesson_about_computers():
         for k in form["properties"]["kind"]["enum"]
     ]
     assert "screen" not in kinds and "board" in kinds
+
+
+def test_no_drawing_stands_in_for_another_thing():
+    from videogen.visuals.icons.plan import picture_name, problems, read
+
+    right = {"flower pot": "plant", "broken lock": "unlocked", "pop-up window": "web page", "patient's chart": "clipboard"}
+    right |= {"stone tablet": None, "plus sign": "plus", "multiplication": "times sign", "left arrow": "left arrow"}
+    assert {x: picture_name(x) for x in right} == right
+    request = "Plan it.\nThe teacher says:\n1 (start): He waters the plant near the shield."
+    things = [{"thing": "plant"}, {"thing": "pot"}, {"thing": "broken shield"}]
+    pictures = read(json.dumps({"pictures": [{"part": 1, "kind": "story", "place": "garden", "things": things}]}))
+    assert [t["thing"] for t in pictures[0]["things"]] == ["plant", "broken shield"]
+    assert "is not broken" in problems(pictures, request)[0]
 
 
 def test_both_sides_of_a_comparison_must_differ():

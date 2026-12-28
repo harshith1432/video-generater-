@@ -24,9 +24,10 @@ PEOPLE = {
 EXACT = {"fingerprint", "memory chip", "network", "web link", "error message", "deleted folder", "barrier tape", "unplugged cable", "hash code", "photo", "river bank", "blank book", "data table", "sun rays", "chat message", "database", "locked file", "hard disk", "network cable", "eye wash station"}  # a label with one of these names gets this drawing
 SCREENS = {"computer", "laptop", "code", "computer switched off"}  # the screen itself
 ROOM = {"school": "classroom", "class": "classroom", "kitchen": "kitchen", "cook": "kitchen", "shopkeeper": "shop", "customer": "shop", "house": "village", "farmer": "farm", "road": "street", "car": "street", "computer": "office", "scientist": "lab", "doctor": "hospital", "ship": "sea", "planet": "space", "star": "space", "tree": "park"}
-VAGUE = {"station", "case", "chip", "cell", "mouse", "seal", "bat", "bar", "block", "branch", "trunk", "crane", "drive", "disk", "board", "scale", "ring", "spring"}  # an eye wash station is no railway station
+VAGUE = {"station", "tablet", "card", "match", "nail", "palm", "nut", "pole", "plug", "press", "stick", "band", "bolt", "bulb", "chart", "case", "chip", "cell", "mouse", "seal", "bat", "bar", "block", "branch", "trunk", "crane", "drive", "disk", "board", "scale", "ring", "spring"}  # an eye wash station is no railway station
 COMPUTER = re.compile(r"\b(computers?|laptops?|coding|coder|programs?|programmers?|programming|python|pandas|software|apps?|websites?|web|internet|online|e-?mails?|passwords?|digital|files?|cyber\w*|hack\w*|malware|ransomware|algorithms?|scripts?|terminal|keyboard|phones?|logs?|hash\w*|servers?|databases?|variables?|typed|\w+Error|DataFrame|screens? (shows?|says))\b|\w\(\)|\w{2,}_\w{2,}", re.I)  # only then a computer screen is the thing itself
-CLICK = re.compile(r"\b(click\w*|computers?|laptops?|screens?|cursor|links?|website|email|digital)\b", re.I); PULL = re.compile(r"\b(pull\w*|unplug\w*|disconnect\w*|cuts?|cutting|isolat\w*)\b", re.I); OFF = re.compile(r"\b(turn\w* off|switch\w* off|shut\w* down|goes (dark|black|off)|(dark|black) screen)\b", re.I)
+CLICK = re.compile(r"\b(click\w*|keyboards?|memory chip|hard disk|computers?|laptops?|screens?|cursor|links?|website|email|digital)\b", re.I); PULL = re.compile(r"\b(pull\w*|unplug\w*|disconnect\w*|cuts?|cutting|isolat\w*)\b", re.I); OFF = re.compile(r"\b(turn\w* off|switch\w* off|shut\w* down|goes (dark|black|off)|(dark|black) screen)\b", re.I)
+BROKEN = re.compile(r"\b(broken|cracked|ruined|torn|tangled|burnt|burning|flooded|collapsed|rotten|leaking|wilted|crumbling|damaged)\b", re.I)  # a drawing shows its thing whole
 PART = re.compile(r"^(\d+) \((start|beat \d+)\): (.*)$", re.M)
 SPEED = 14.0  # letters that a voice speaks in a second
 
@@ -91,6 +92,7 @@ def _meant(t, sees, things):
     if drawn in ("web link", "web page") and re.search(r"\b(attack|threat|malware|virus)", called, re.I): return {"thing": "virus"}
     if drawn == "mouse" and CLICK.search(near): return {"thing": "mouse pointer"}
     if drawn in ("wire", "network cable") and PULL.search(near) and CLICK.search(near + " computer" * ("network" in near.lower())): return {"thing": "unplugged cable"}
+    if drawn == "worker" and COMPUTER.search(near): return {"thing": "office worker"}  # the other one builds houses
     if drawn == "wire" and re.search(r"\bnetwork|internet\b", near, re.I): return {"thing": "network cable"}
     if drawn in ("computer", "laptop") and OFF.search(f"{sees} {called}"): return {"thing": "computer switched off", "does": None}
     if drawn in ("folder", "file cabinet") and LESS.search(called): return {"thing": "deleted folder"}
@@ -123,6 +125,9 @@ def read(text):
             named = known([w for w in words_of(new.get("name", "")) if w not in ("the", "a", "an")]) if new.get("name", "").lower() != "data" else None; drawn = picture_name(new["thing"])
             if named and named != drawn and (named in EXACT or (named in PEOPLE and drawn in PEOPLE)): new["thing"] = named  # "man", named Farmer: there is a farmer
             meant = _meant(new, p["sees"], [v.get("thing", "") if isinstance(v, dict) else v for v in x.get("things") or []]); p["things"].append({k: v for k, v in (new | meant).items() if v is not None})
+        names = [picture_name(t["thing"]) for t in p["things"]]
+        if "plant" in names and not {"stove", "cook", "steam", "fire"} & set(names): p["things"] = [t for t in p["things"] if picture_name(t["thing"]) != "pot"]  # that pot is for cooking, and the plant has its own
+        if kind == "flow" and len(names) > 2: p["things"] = [t for t in p["things"] if picture_name(t["thing"]) != "arrow" or t.get("name")]  # a flow has its arrows already
         lines = [str(v).rstrip()[:46] for v in x.get("lines") or [] if str(v).strip()][:5]
         if kind in ("screen", "board"):
             shown = [t for t in p["things"] if picture_name(t["thing"]) in SCREENS] if kind == "screen" else []  # the screen is drawn anyway: what they are called stands on it
@@ -163,6 +168,7 @@ def problems(pictures, request):
         for t in p["things"]:
             if not picture_name(t["thing"]):
                 close = near(t["thing"]); bad.append(f'{at}there is no drawing "{t["thing"]}". Choose another thing from the list' + (f", perhaps {' or '.join(close)}." if close else "."))
+            elif (state := BROKEN.search(t["thing"])) and not known(words_of(t["thing"])): bad.append(f'{at}the drawing of "{t["thing"]}" is not {state[0].lower()}, it shows the whole {picture_name(t["thing"])}. Show in another way what happened, with things that have a drawing.')
         if p["kind"] == "same": continue
         n = len(p["things"])
         if p["kind"] in ("screen", "board"):
