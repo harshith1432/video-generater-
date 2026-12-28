@@ -1,5 +1,7 @@
 # Video Generater
 
+[![CI](https://github.com/harshith1432/video-generater-/actions/workflows/ci.yml/badge.svg)](https://github.com/harshith1432/video-generater-/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) ![Python](https://img.shields.io/badge/python-3.12-blue.svg)
+
 Makes narrated educational videos on a local PC, without AI API keys.
 
 You give it a lesson plan. It speaks the narration in each language, draws and animates the pictures in time with the words, and joins everything into one video.
